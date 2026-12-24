@@ -1,0 +1,14 @@
+TABLE CONTACTS(1:100) D;           "dense packing for all items ..."
+  BEGIN
+  ITEM IDENT U 10;
+  ITEM ACTIVE B;
+  ITEM KIND U 3 N;                 "... except this one: a word of its own"
+  ITEM HEADING U 9;
+  END
+TABLE ORDERED(1:100) D;
+  BEGIN
+  !ORDER;                          "allocate in the order written"
+  ITEM FIRST'FLAG B;
+  ITEM SECOND'FLAG B;
+  ITEM COUNTER U 6;
+  END

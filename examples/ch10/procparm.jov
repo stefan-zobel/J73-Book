@@ -1,0 +1,38 @@
+START PROGRAM TABULATE;
+BEGIN
+  TABLE SQUARES(1:3);
+    ITEM SQ S 15;
+  TABLE SHIFTS(1:3);
+    ITEM SH S 15;
+  ITEM OFFSET S 15 = 100;
+  PROC SQUARE(XX) S 15;              "declarations of the"
+    ITEM XX S 15;                    "functions passed below"
+  PROC SHIFTED(YY) S 15;
+    ITEM YY S 15;
+  APPLY(SQUARE : SQUARES);
+  APPLY(SHIFTED : SHIFTS);
+
+  PROC APPLY(FN : RESULTS);
+  BEGIN
+    PROC FN(ARG) S 15;               "a subroutine parameter"
+      ITEM ARG S 15;
+    TABLE RESULTS(*);
+      ITEM RES S 15;
+    ITEM IX S 15;
+    FOR IX : 0 BY 1 WHILE IX <= UBOUND(RESULTS, 0);
+      RES(IX) = FN(IX);
+  END
+
+  PROC SQUARE(XX) S 15;
+  BEGIN
+    ITEM XX S 15;
+    SQUARE = XX * XX;
+  END
+
+  PROC SHIFTED(YY) S 15;
+  BEGIN
+    ITEM YY S 15;
+    SHIFTED = YY + OFFSET;           "OFFSET of the program body"
+  END
+END
+TERM

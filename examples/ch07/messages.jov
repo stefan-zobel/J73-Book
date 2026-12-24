@@ -1,0 +1,7 @@
+TABLE MSG(0:99) V;                 "100 words; messages of varying length"
+  BEGIN
+  ITEM MSG'SIZE    U 4  POS(0,0);  "words in this message"
+  ITEM MSG'KIND    U 4  POS(4,0);
+  ITEM MSG'ALT     S 15 POS(*,1);  "only in messages of kind 1 and 2"
+  ITEM MSG'HEADING U 9  POS(*,2);  "only in messages of kind 2"
+  END

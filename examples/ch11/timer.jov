@@ -1,0 +1,12 @@
+START                                "the main module"
+REF ITEM TICKS U 15;
+REF PROC TICK;
+  BEGIN
+  END
+PROGRAM TIMER;
+BEGIN
+  TICK;
+  TICK;
+  TICK;
+END
+TERM

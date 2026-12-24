@@ -1,0 +1,5 @@
+CONSTANT ITEM ADCBITS U 15 = 12;                    "bits of the converter"
+CONSTANT ITEM FULLSCALE U 15 = 2 ** ADCBITS - 1;    "4095"
+TYPE SAMPLE U ADCBITS;                              "U 12"
+ITEM MIDSCALE SAMPLE = FULLSCALE / 2;               "2047"
+CONSTANT ITEM ORIGIN P SAMPLE = LOC(MIDSCALE);      "not a constant expression"

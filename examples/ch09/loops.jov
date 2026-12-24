@@ -1,0 +1,24 @@
+START PROGRAM LOOPS;
+BEGIN
+  ITEM AA S 15 = 1071;
+  ITEM BB S 15 = 462;
+  ITEM REM S 15;
+  ITEM NN S 15;
+  ITEM SUM S 15 = 0;
+  ITEM POWER S 15;
+  ITEM STEPS S 15 = 0;
+  "Euclid's algorithm: the greatest common divisor of AA and BB"
+  WHILE BB <> 0;
+    BEGIN
+    REM = AA MOD BB;
+    AA = BB;
+    BB = REM;
+    END
+  "10, 8, 6, 4, 2"
+  FOR NN : 10 BY -2 WHILE NN > 0;
+    SUM = SUM + NN;
+  "1, 2, 4, ..., 512"
+  FOR POWER : 1 THEN 2 * POWER WHILE POWER < 1000;
+    STEPS = STEPS + 1;
+END
+TERM

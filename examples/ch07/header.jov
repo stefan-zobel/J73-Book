@@ -1,0 +1,10 @@
+TABLE HEADER(0:7) W 2;             "8 entries of 2 words each"
+  BEGIN
+  ITEM VERSION  U 3  POS(0,0);
+  ITEM PRIORITY U 2  POS(3,0);
+  ITEM URGENT   B    POS(5,0);
+  ITEM LENGTH   U 10 POS(6,0);
+  ITEM SEQUENCE U 15 POS(0,1);
+  ITEM PARITY   B    POS(BITSINWORD-1, 1);
+  ITEM CONTROL  B 6  POS(0,0);     "overlaps VERSION, PRIORITY, URGENT"
+  END

@@ -1,0 +1,9 @@
+PROC CHECKED(VALUE, BADVALUE : RESULT);
+BEGIN
+  ITEM VALUE S 15;
+  LABEL BADVALUE;                    "a label parameter"
+  ITEM RESULT S 15;
+  IF VALUE > 1000;
+    GOTO BADVALUE;                   "return, then jump in the caller"
+  RESULT = VALUE;
+END

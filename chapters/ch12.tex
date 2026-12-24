@@ -1,0 +1,542 @@
+\chapter{Macros and directives}\label{ch-macros}
+
+Two features of J73 stand apart from its declarations and statements.
+\term{Macros} give a name to a piece of program text, which the compiler
+substitutes wherever the name is used. \term{Directives}, which begin
+with an exclamation mark, speak to the compiler: they include a file,
+skip a piece of text, fix the order of fields in storage, or ask for a
+trace at run time. A C programmer will recognize \code|#define|,
+\code|#include|, \code|#if| and \code|#pragma| in them. The likeness is
+close enough to help and loose enough to mislead, so this chapter points
+out where J73 differs.
+
+\section{Macros}\label{sec-mac-define}
+
+A macro (\st{define declaration}, \std{2.4}) associates a name with a
+text, the \st{define string}, which is written between double quotes:
+
+\program{ch12/defines}
+
+A later use of the name is a \term{macro call} (\st{define call},
+\std{2.4.1}), and the compiler replaces it by the text. In the last line,
+\code|TRACKRANGE| is replaced by \code|1:MAXTRACKS|, and
+\code|MAXTRACKS| in turn by \code|16|; the compiler reads the declaration
+\code|TABLE RANGES (1:16) U 15;|. A macro need not stand for a complete
+construct. \code|FOREVER| is the beginning of a loop statement, and
+\code|FOREVER| followed by a statement is a loop that ends only when
+control leaves it by \code|EXIT|, \code|RETURN|, \code|GOTO|,
+\code|STOP| or \code|ABORT| (\std{4.2}). In the listings of this book a
+define string is printed like a comment, since both are enclosed in
+double quotes.
+
+A define declaration is a declaration (\std{2.0}). It can stand wherever
+declarations can: at the level of a module, at the beginning of the
+program body or of a subroutine body, and in a compool. A
+\code|!COMPOOL| directive makes the names declared in a compool available
+to other modules (\std{9.1}), and a macro's name is one of them. The name obeys
+the scope rules of Section~\ref{sec-scope}. It is known in the scope that
+contains the declaration and can be declared again in an inner scope
+(\std{2.4}), and it must be declared before it is used (\std{2.0}). J73
+has no counterpart of \code|#undef|: no two names in one scope may have
+the same spelling (\std{1.3.2}), so a macro cannot be redefined in the
+scope that declares it.
+
+Numbers do not need macros in J73 as they once did in C. A named
+constant (Section~\ref{sec-constants}) has a type, and the compiler
+checks it; a macro is text and has no type. The \code|16| that
+\code|MAXTRACKS| produces is an integer literal like any other and gets
+its type where it lands, \code|S IMPLINTSIZE(MINSIZE(16))|
+(\std{8.3.1}). Both are known at compile time (\std{5.0}). Macros are for
+what a constant cannot express: a piece of a declaration, a recurring
+statement, a family of similar names.
+
+\section{How a macro call is expanded}\label{sec-mac-expand}
+
+The standard describes the expansion of a call in three steps
+(\std{2.4.1}):
+\begin{enumerate}
+\item The characters of the arguments are substituted for the
+  parameters in the define string.
+\item The resulting text is scanned from its beginning and divided into
+  symbols. These symbols are processed as if they had appeared in the
+  program at the place of the call.
+\item Scanning of the program then continues after the call, as if the
+  symbols had been part of the original text.
+\end{enumerate}
+The symbols found in step~2 may themselves be macro calls, which are
+expanded in the same way. A define string may therefore contain calls of
+other macros. They are expanded each time the define string is
+substituted, ``using the definition active in the scope of the
+\textsf{define-call}'' (\std{2.4}); since the substituted symbols are
+processed as if they stood at the place of the call, that is the
+definition visible there, not the one visible where the \code|DEFINE|
+was written. Circular definitions, in which a macro's define string
+leads back to a call of the macro itself, are not allowed (\std{2.4}).
+
+The standard illustrates the steps with this example (\std{2.4.1}):
+\begin{lstlisting}
+DEFINE FOO(A) "BAZ !AFAZ !A";
+DEFINE BAR "HELLO";
+DEFINE BARFAZ "GOODBYE";
+DEFINE HELLOFAZ "NOT USED";
+FOO(BAR)
+\end{lstlisting}
+Step~1 substitutes the characters \code|BAR| for \code|!A| and yields
+\code|BAZ BARFAZ BAR|. Step~2 finds three symbols; the last two are
+macro calls, and the final result is \code|BAZ GOODBYE HELLO|. The
+argument \code|BAR| was \emph{not} expanded before it was substituted:
+had it been, the middle word would have been \code|HELLOFAZ|.
+
+Expansion is thus textual inside the define string and symbolic at its
+edges. Inside, a parameter can be joined with neighboring characters into
+a new name, as \code|!AFAZ| shows. Outside, a call ``cannot be
+juxtaposed with surrounding symbols so as to create new symbols after
+substitution'' (\std{2.4.1}). In particular, the text that a call
+produces must not end inside a character literal, a bit literal, a
+comment, a define string or a quoted argument. A macro
+\code|DEFINE OPENTEXT "'ABC";| can be declared, but a call of it is an
+error, because its text ends inside a character literal.
+
+\section{Parameters}\label{sec-mac-params}
+
+The parameters of a macro (\st{formal define parameters}, \std{2.4}) are
+single letters, listed in parentheses after its name; no letter may
+appear twice. In the define string, a parameter is referenced by an
+exclamation mark followed by its letter. Such references may appear
+anywhere in the define string, also directly next to other characters,
+and so create new symbols (\std{2.4}). Since a parameter is a single
+letter, \code|!N'COUNT| is the parameter \code|N| followed by the
+characters \code|'COUNT|. The following fragment is part of a program
+body, where presets are allowed:
+
+\program{ch12/params}
+
+After expansion, the five lines with calls read:
+\begin{lstlisting}
+ITEM FRAME'COUNT U 15 = 0;
+ITEM ERROR'COUNT U 15 = 0;
+ITEM LASTCMD C 5 = 'RESET';
+AREA = ((SIDE + 1) * (SIDE + 1));
+TOTAL = 3 * XX + YY;
+\end{lstlisting}
+\code|NAMEOF| turns its argument into a character literal: the parameter
+is replaced even between the primes, because substitution works on
+characters. C needs the operator \code|#| for this, and \code|##| for
+what \code|COUNTER| does.
+
+\begin{pitfall}
+A macro substitutes text, not values. \code|3 * SUM(XX, YY)| is
+\code|3 * XX + YY|, and the multiplication applies to \code|XX| alone.
+The compiler sees a correct expression and has nothing to report. Put
+parentheses around the define string and around each parameter
+reference, as \code|SQUARE| does---the same advice as for C macros.
+\end{pitfall}
+
+The arguments (\st{actual define parameters}) follow the rules of
+\std{2.4.1}. A call of a macro with parameters must have an argument
+list. It may have fewer arguments than the macro has parameters, but not
+more; an omitted argument, and every missing argument at the end, is
+replaced by the empty string. An argument that does not begin with a
+double quote starts with its first non-blank character and ends just
+before the first right parenthesis that is not balanced by a left
+parenthesis within the argument, or before the first comma that is not
+enclosed in such balanced parentheses. So
+\code|SUM(TBL(1,2), LIMIT)| has the two arguments \code|TBL(1,2)| and
+\code|LIMIT|. All characters of such an argument stand for themselves,
+quotation marks and primes included, and the rule takes no notice of
+character literals. If \code|NAMED| is a macro with two parameters, then
+in \code|NAMED(GEAR, 'UP,DOWN')| the comma inside the literal ends the
+second argument, and the call has three arguments instead of two. Such an argument must be quoted, as the next section
+shows.
+
+A macro call, its argument list included, is a single symbol
+(\std{8.2}). A symbol ends at the end of a line, and among the parts of a
+call only quoted arguments may continue on the next line (\std{8.2}). A
+call must therefore not be broken between its arguments. A define string,
+on the other hand, may run over as many lines as needed, without the
+backslashes that a C macro needs.
+
+\section{Quotation marks and exclamation marks}\label{sec-mac-quotes}
+
+Within a define string, a double quote and an exclamation mark are
+written twice to stand for one character (\std{2.4}). The define string
+ends at the first double quote that is not doubled, ``regardless of the lexical
+context in which the undoubled quotation mark appears.'' A comment inside
+a define string therefore has its quotes doubled, or it is written with
+percent signs. A comment in a define string is part of the text and is
+substituted with it (\std{8.4}).
+
+\program{ch12/quotes}
+
+\code|RESETALL| produces
+\code|ALTITUDE = 0; "and the speed" SPEED = 0;|, with the comment, and
+\code|ALERT| produces the character literal \code|'STOP!'|. The standard
+defines what a doubled exclamation mark means and what an exclamation
+mark followed by a parameter means; it does not say what a single
+exclamation mark followed by anything else means. Doubling every
+exclamation mark that is meant as a character avoids the question.
+
+An argument whose first non-blank character is a double quote is a
+\term{quoted argument}. It consists of all characters up to the next
+double quote that is not doubled, and within it a doubled quote stands for one
+(\std{2.4.1}). Commas and parentheses inside it have no special meaning.
+The two calls at the end of the example expand to
+\begin{lstlisting}
+ITEM GEAR STATUS (V(UP), V(DOWN), V(TRANSIT));
+DEFINE GREETING "'HELLO'";
+\end{lstlisting}
+The second is a new macro declaration, built by a macro, as in the
+standard's own example \code|MAKEDEF| (\std{2.4.1}). Quoted arguments, as
+well as define strings, may continue over the end of a line (\std{8.2}).
+
+Comments are restricted in two places: a comment in double quotes must
+not stand between the name and the define string of a declaration, nor
+within the argument list of a call (\std{2.4}, \std{8.4}). Comments in
+percent signs are not restricted there, and a comment in an argument is
+substituted with it (\std{8.4}).
+
+Readers of older texts should note that MIL-STD-1589B stated these rules
+differently. The test by the first non-blank character, the meaning of
+quotes in both kinds of arguments, and the rule that the text of a call
+must not end inside a literal or comment are those of 1589C
+(Appendix~C).
+
+\section{Where macro calls are recognized}\label{sec-mac-where}
+
+A macro call is one of the symbols of the language (\std{8.2}). The
+standard limits where calls are recognized and how they may be used:
+\begin{itemize}
+\item Calls are not recognized in comments and character literals
+  (\std{2.4.1}). In \code|NAMEOF(BUBBLE)| the result is the literal
+  \code|'BUBBLE'|, even if \code|BUBBLE| is the name of a macro.
+\item Calls are not recognized in text suppressed by \code|!SKIP|
+  (\std{9.2.2}, Section~\ref{sec-dir-text}).
+\item Calls inside a define string are expanded each time the string is
+  substituted, with the definitions visible at the place of the call
+  (\std{2.4}), not when the macro is declared.
+\item A call must not be the name being declared in a declaration
+  (\std{2.4.1}). After \code|DEFINE TABNAME "TRACKS";|, the declaration
+  \code|TABLE TABNAME (1:8) U 15;| does not declare a table \code|TRACKS|:
+  in the same scope it is an error, in an inner scope it declares a new
+  name \code|TABNAME| that hides the macro (\std{2.4}). In C, a macro in
+  this position would simply be expanded. A call must also not be a formal
+  parameter in the heading of a procedure or function.
+\item A label or a subroutine with the same name as a macro of an
+  enclosing scope must be declared explicitly: the label with a
+  \code|LABEL| declaration (\std{2.3}), the subroutine with a subroutine
+  declaration (\std{3.0}).
+\end{itemize}
+If a compiler accepts lower-case letters, they remain distinct from
+upper-case letters in character literals and comments, also in those
+that a macro produces (\std{8.1}).
+
+\section{Macros and the C preprocessor}\label{sec-mac-cpp}
+
+The C preprocessor works on preprocessing tokens in a phase of its own,
+before the compiler proper sees the program. A J73 macro is part of the
+language: its declaration is a declaration, its call is a symbol, and
+its name has a scope. The standard calls the expansion a ``textual
+substitution'' (\std{2.4.1}): the arguments are inserted as characters,
+and only the result is divided into symbols.
+
+\begin{center}
+\small
+\begin{tabular}{L{3.2cm}L{5cm}L{5cm}}
+\toprule
+& J73 \code|DEFINE| & C \code|#define| \\
+\midrule
+Substitution & characters, then scanned into symbols & tokens \\
+Parameter inside a literal & replaced (\code|'!N'|) & not replaced; \code|#| makes a string \\
+Joining & by writing \code|!A| next to other characters & operator \code|##| \\
+Arguments & inserted as written, expanded on rescanning & expanded first, except with \code|#| and \code|##| \\
+Visibility & scope of the declaration & from \code|#define| to \code|#undef| or end of file \\
+Self-reference & circular definitions not allowed & not expanded again \\
+Long definitions & define string spans lines & backslash at line end \\
+Conditional text & \code|!SKIP|, \code|!BEGIN|, \code|!END| & \code|#if|, \code|#ifdef| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The standard has no counterpart of \code|#ifdef|, which tests whether a macro is
+defined; the letters of \code|!SKIP| serve a similar purpose
+(Section~\ref{sec-dir-text}). For code rather than text, the
+\code|INLINE| declaration (Chapter~10) is the checked alternative to a
+macro.
+
+\section{Directives}\label{sec-dir-general}
+
+A \term{directive} (\st{directive}, \std{9.0}) begins with an exclamation
+mark and a word and ends with a semicolon. It gives the compiler
+information about the program or controls the compilation. A directive
+is like a \code|#pragma| in C or a \code|pragma| in Ada, with one
+difference in placement: the grammar does not show where directives may
+appear. A rule in prose says where they may stand (\std{9.0}):
+\begin{itemize}
+\item directly after the symbols \code|BEGIN|, \code|END|, \code|START|,
+  \code|DEF|, \code|REF|, \code|ELSE|, \code|FALLTHRU| and after a
+  semicolon;
+\item in a case statement, directly after a case index group and after
+  the colon of \code|(DEFAULT) :|.
+\end{itemize}
+Several directives add rules of their own. Like macro calls, directives
+``perform their function but have no other effect on syntactic
+analysis'' (\std{9.0}). After \code|START|, for example, a \code|!COPY|
+directive may bring in text that contains a \code|!COMPOOL| directive;
+whether that directive is in a valid place is decided after the copy.
+
+Unless a directive states otherwise, its effect lasts from where it
+appears to the end of the module, or until a directive replaces it
+(\std{9.0}). An implementation may define directives of its own. They
+must have the same form, and their words must differ from those of the
+standard. The standard does not say what a compiler does with a
+directive it does not know.
+
+The 1589C directives fall into groups: text directives (\code|!COMPOOL|,
+\code|!COPY|, \code|!SKIP|, \code|!BEGIN|, \code|!END|), directives for
+subroutines (\code|!LINKAGE|, \code|!REDUCIBLE|, \code|!TRACE|), directives
+on aliasing, evaluation order and registers (\code|!INTERFERENCE|, \code|!LEFTRIGHT|,
+\code|!REARRANGE|, \code|!BASE|, \code|!ISBASE|, \code|!DROP|), storage
+directives (\code|!ORDER|, \code|!INITIALIZE|) and listing directives
+(\code|!NOLIST|, \code|!LIST|, \code|!EJECT|, \code|!LISTINV|,
+\code|!LISTEXP|, \code|!LISTBOTH|). The following sections take them in
+this order.
+
+\begin{machinenote}
+Much of what directives do is left to the implementation: the file
+names of \code|!COMPOOL| and \code|!COPY|, the meaning of the symbols in
+\code|!LINKAGE|, the form and destination of trace output, and the
+numbering of registers. Register directives may even be ignored on
+machines where register allocation is not meaningful (\std{9.8}).
+\end{machinenote}
+
+\section{Including and skipping text}\label{sec-dir-text}
+
+\code|!COMPOOL| makes the declarations of a compool available
+(\std{9.1}). With a list of names, \code|!COMPOOL 'NAV' POSITION, SPEED;|
+imports those names only; with the compool name in parentheses,
+\code|!COMPOOL ('NAV');| imports all of them; \code|!COMPOOL;| imports
+all names of an implicit unnamed compool. The text between the primes
+is an implementation-dependent file name. The directive must stand
+directly after \code|START| or after another \code|!COMPOOL|.
+Chapter~11 describes it in detail.
+
+\code|!COPY 'TYPES';| inserts the entire contents of a text file at its
+place, like \code|#include| in C (\std{9.2.1}). The standard treats it as
+a kind of macro call, and again the file name is implementation-dependent.
+
+The directives \code|!SKIP|, \code|!BEGIN| and \code|!END| provide
+\term{conditional compilation} (\std{9.2.2}). \code|!BEGIN| and
+\code|!END| enclose a piece of text; such pairs may be nested, and every
+\code|!BEGIN| must have its \code|!END| in the same module. A pair is
+suppressed if it is \emph{activated} by an earlier \code|!SKIP| in the
+module: \code|!SKIP T;| activates all following pairs whose
+\code|!BEGIN| carries the same letter \code|T|, and \code|!SKIP;| without
+a letter activates all following pairs. Pairs that no \code|!SKIP|
+activates have no effect, and neither has a \code|!SKIP| that activates
+nothing:
+
+\example{ch12/skip}
+
+With the \code|!SKIP| line, the test counter \code|CALLS| does not
+exist; without it, the two pairs are compiled as ordinary text. In
+suppressed text the compiler looks only for nested \code|!BEGIN| and
+\code|!END| and the \code|!END| that ends the suppression; even macro
+calls and \code|!COPY| are not recognized (\std{9.2.2}). Suppressed text
+may contain errors without affecting the compilation (\std{1.3.1}).
+
+\begin{pitfall}
+The standard has no directive that ends the effect of a \code|!SKIP|: once
+\code|!SKIP T;| has appeared, every later pair marked \code|T| in the
+module is suppressed. And since suppressed text is not checked, code in
+a long-suppressed pair can stop compiling without anybody noticing.
+\end{pitfall}
+
+The standard names a second method of conditional compilation
+(\std{1.3.1}): an \code|IF| or \code|CASE| statement whose condition or
+selector is known at compile time. Unreachable code of such a statement
+that contains no labels is always left out of the object code. Unlike
+suppressed text, it must be correct J73; it is checked like the rest of
+the program. With \code|CONSTANT ITEM CHECKS B 1 = FALSE;|, the
+statement controlled by \code|IF CHECKS;| is left out of the object
+code if it contains no labels, much as with \code|if constexpr| in C++.
+
+\section{Directives for subroutines}\label{sec-dir-subr}
+
+Three directives concern subroutines. The following library module uses
+all three:
+
+\program{ch12/subr}
+
+\code|!LINKAGE| says that a subroutine does not follow the standard J73
+calling conventions (\std{9.3}). The symbols after the word name the
+linkage to be used, and what they mean is implementation-dependent;
+\code|ASSEMBLY| here stands for whatever an implementation defines. The
+directive stands between the heading and the declaration or the body,
+and if any declaration or definition of a subroutine has one, every
+declaration and definition of that subroutine, in every module, must
+have an equivalent one. It plays the role of \code|extern "C"| in C++
+or \code|pragma Convention| in Ada.
+
+\code|!REDUCIBLE| declares a function \term{reducible} (\std{9.6}): calls
+with equal argument values give equal results and equal output
+parameters, and the function modifies no data except its output
+parameters and its own automatic data. The compiler may then evaluate a
+repeated call once and use the saved result instead of the later calls.
+GCC's \code|const| and \code|pure| attributes express similar promises.
+The directive stands where \code|!LINKAGE| stands, in functions only. If
+a function declaration has it, the function definition must have it
+too.
+
+\begin{pitfall}
+The standard does not require the compiler to verify that a function is
+reducible. If it is not, calls that the program relies on may silently
+disappear.
+\end{pitfall}
+
+\code|!TRACE| asks for a trace at run time (\std{9.4}). For each name in
+the list, certain events are noted in an implementation-dependent way,
+for example on a file: for a label, each time its statement is reached;
+for data, each assignment and each return from a subroutine that
+received the data as an output argument, with the new value; for a table
+or block, a change of any part; for a subroutine, each call. A
+directive that names its own subroutine and stands directly after the
+heading, as in \code|RAISE|, notes entry and exit. The optional
+condition in parentheses, which must be a Boolean of type \code|B 1|, is
+evaluated at each event, and nothing is noted while it is false. A trace
+is active from the directive to the end of the scope that contains it,
+including nested subroutines. If several active trace directives name
+the same name, the latest in the text applies to it. Except for labels
+and subroutines, the names, also those in the condition, must be
+declared before the directive.
+
+\section{Aliasing, evaluation order and registers}\label{sec-dir-opt}
+
+A compiler may assume that different names denote different storage
+(\std{9.5}). It knows about the sharing that specified tables and a
+single overlay declaration create. Any other sharing must be declared
+with \code|!INTERFERENCE|, for example two overlays at absolute
+addresses:
+
+\program{ch12/interfere}
+
+If the implementation takes both addresses to be the same location---the
+meaning of an overlay address is implementation-dependent
+(\std{2.6})---the directive tells the compiler that an assignment to
+\code|RAWSTATUS| may change \code|STATUSBITS|. The name before the colon
+may share storage with each name after it. The directive must not follow
+a statement, and its names must be declared before it. Where C assumes
+that pointers may alias and \code|restrict| promises that they do not,
+J73 assumes that names do not alias and \code|!INTERFERENCE| says that
+they may. The same assumption covers subroutines: without the directive,
+no interference is assumed between actual parameters and formal table or
+block parameters, or between actual parameters and variables that the
+subroutine accesses directly (\std{3.3}).
+
+\code|!LEFTRIGHT| and \code|!REARRANGE| select how operators of equal
+precedence are combined (\std{9.9}, \std{8.2.3}). Under
+\code|!LEFTRIGHT| they are evaluated from left to right, so
+\code|RESULT = BIG + SMALL1 + SMALL2;| adds \code|SMALL1| to \code|BIG|
+first. Under \code|!REARRANGE| only parentheses and precedence constrain
+the order, and the compiler may rearrange the expression, for example by
+the associative and commutative laws. Each directive lasts to the end of
+the current scope or until the other one appears. The default at the
+beginning of every module is \code|!REARRANGE|. The order in which the
+arguments of a call are evaluated is a separate matter; it is
+unspecified (\std{3.3}).
+
+\begin{pitfall}
+By default a J73 compiler may regroup \code|BIG + SMALL1 + SMALL2| as
+\code|BIG + (SMALL1 + SMALL2)|. For floating-point values the result
+can differ, since each operation approximates its exact result to the
+implemented precision (\std{5.1.2}). A C compiler does not allow itself
+such a regrouping without an option such as \code|-ffast-math|. Code whose results depend
+on the order of operations needs \code|!LEFTRIGHT| or parentheses.
+\end{pitfall}
+
+The register directives affect the allocation of machine registers
+(\std{9.8}). \code|!BASE TRACKS 5;| loads register 5 with the address of
+\code|TRACKS|; \code|!ISBASE TRACKS 5;| tells the compiler to assume that
+the register already holds that address, without doing anything to
+ensure it; \code|!DROP 5;| releases the register. After \code|!BASE| or
+\code|!ISBASE| the register stays dedicated to its value until
+\code|!DROP| or the end of the current scope. Which register a number
+denotes depends on the target machine.
+
+\section{Storage layout and initialization}\label{sec-dir-storage}
+
+Without directives, a compiler may arrange the components of a block or
+an ordinary table in any order that suits access or storage
+(\std{2.1.2.3}, \std{2.1.4}, \std{9.11}), much like Rust's default layout. Data
+without an initial value are undefined until they are assigned
+(\std{2.1}). Two directives change this:
+
+\program{ch12/storage}
+
+\code|!ORDER| must stand directly after the \code|BEGIN| of a block body
+or an ordinary table body (\std{9.11}). The components are then allocated
+in the order of their declarations: earlier ones at lower addresses, and
+where components share a word, earlier ones to the left of later ones.
+In a block, the order extends to the tables and blocks inside it, here
+to \code|HISTORY|; in a table type declaration, it extends to all tables
+of the type. A block under \code|!ORDER| cannot contain an overlay
+declaration. A C \code|struct| always keeps its members in the order of
+declaration.
+
+\code|!INITIALIZE| presets every \code|STATIC| data object that has no
+preset of its own to all zero bits (\std{9.10}), from the directive to
+the end of the scope. In the example, \code|TEMPERATURE|,
+\code|PRESSURE|, \code|HISTORY| and \code|CYCLES| start as zero bits,
+while \code|LIMIT| keeps its preset. The directive must not follow a
+statement and must not stand in a table body, a block body or a
+subroutine declaration.
+
+\begin{machinenote}
+\code|!INITIALIZE| is defined in terms of bits, not values. Which value
+an object whose bits are all zero has depends on the representation of
+its type, much of which the standard leaves to the implementation; the
+encoding of characters, for example, is implementation-dependent
+(\std{8.3.4}).
+\end{machinenote}
+
+\section{Listings}\label{sec-dir-listing}
+
+The listing directives control the source listing of a compilation
+(\std{9.7}). \code|!NOLIST| suppresses the listing
+from the next line up to and including the next \code|!LIST|, which
+resumes it. \code|!EJECT| starts a new page of the listing; it is
+ignored while the listing is suppressed.
+
+For macro calls, \code|!LISTINV| lists the call as written,
+\code|!LISTEXP| the expanded text, and \code|!LISTBOTH| both
+(\std{9.7.2}). The directive that counts is the one in effect where the
+macro was \emph{declared}, not where it is called. Each lasts to the end
+of the current scope or to the next of the three, and must not follow a
+statement; at the beginning of every module \code|!LISTINV| is in
+effect. A \code|!NOLIST| in effect at the declaration does not change
+the choice.
+
+\section{A complete program}\label{sec-mac-program}
+
+The following program sorts six numbers with macros for the size of the
+table, the loops, the exchange of two entries, a declaration with a
+status list and a character literal:
+
+\example{ch12/sortdemo}
+
+The macro \code|UPTO| produces the head of a loop, including its
+semicolon, so the next statement becomes the controlled statement. Its
+call \code|UPTO(PASS, COUNT - 1)| expands to
+\code|FOR PASS : 1 BY 1 WHILE PASS <= COUNT - 1;|, and the call of
+\code|COUNT| in it then to \code|6|. \code|SWAP| expands to a compound
+statement, which needs no semicolon after the call; its arguments
+contain parentheses, which balance, so no quotes are needed. The status
+list for \code|ONEOF| contains commas outside parentheses and is
+therefore quoted. Since the five macros are declared under
+\code|!LISTEXP|, the listing shows the expansions of their calls.
+
+The values at the end follow from the rules of the loop statement
+(\std{4.2}): each control variable keeps the last value it received,
+\code|PASS| the value 6 that ended the outer loop, \code|SLOT| the value
+2 that ended the last inner loop. \code|EXCHANGES| counts the pairs that
+were out of order at the start, and \code|TEMP| holds the value moved in
+the last exchange.

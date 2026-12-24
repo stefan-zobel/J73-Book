@@ -1,0 +1,6 @@
+ITEM COUNT U 15;        "0 to 32767"
+ITEM OFFSET S 15;       "MININT(15) to 32767"
+ITEM NIBBLE U 4;        "0 to 15"
+ITEM DELTA S 7;         "MININT(7) to 127"
+ITEM TICKS S 31;        "MININT(31) to 2147483647"
+ITEM PLAIN S;           "size INTPRECISION"

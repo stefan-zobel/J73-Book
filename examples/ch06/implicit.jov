@@ -1,0 +1,20 @@
+START PROGRAM IMPLICIT;
+BEGIN
+  TYPE SMALLMODE STATUS (V(IDLE), V(BUSY));
+  TYPE WIDEMODE STATUS 6 (V(IDLE), V(BUSY));
+  ITEM COUNT S 15 = 300;
+  ITEM BYTEVAL U 8;
+  ITEM COARSE A 2,4 = 1.25;
+  ITEM FINE A 4,8;
+  ITEM CODE B 8;
+  ITEM TAG C 6;
+  ITEM INITIALS C 2;
+  ITEM MODE1 SMALLMODE = V(BUSY);
+  ITEM MODE2 WIDEMODE;
+  BYTEVAL = COUNT - 100;     "S to U: 200 is in the range of U 8"
+  FINE = COARSE;             "A 2,4 to A 4,8: the value is unchanged"
+  CODE = 3B'7';              "B 3 to B 8: padded on the left"
+  TAG, INITIALS = 'J73';     "each target converts on its own"
+  MODE2 = MODE1;             "the types differ only in their size"
+END
+TERM

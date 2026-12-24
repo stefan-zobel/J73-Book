@@ -1,0 +1,249 @@
+\chapter{Modules and compools}\label{ch-modules}
+
+Chapter~\ref{ch-structure} introduced the three kinds of modules and a
+first compool (Sections~\ref{sec-modules} and~\ref{sec-compools}). This
+chapter fills in the details: what each kind of module may contain, how
+\code|DEF| and \code|REF| make a name known across modules, what a
+compool can declare, and the forms of the \code|!COMPOOL| directive. It
+ends with a program of three modules.
+
+\section{What a module may contain}\label{sec-mod-kinds}
+
+The three kinds of modules differ in what may appear between
+\code|START| and \code|TERM| (\std{1.2}, \std{2.0}):
+
+\begin{center}
+\begin{tabular}{L{0.2\textwidth}L{0.7\textwidth}}
+\toprule
+Module & Contents \\
+\midrule
+compool & \code|COMPOOL| and its name; then only constants, type
+  declarations, macros (\code|DEFINE|), overlay declarations, and
+  \code|DEF| and \code|REF| specifications \\
+library module & declarations, then subroutine definitions, each with or
+  without \code|DEF| \\
+main module & declarations; \code|PROGRAM| and its name; the program
+  body; subroutine definitions, each with or without \code|DEF| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A compool has no statements and no subroutine definitions, and it cannot
+declare an ordinary variable: every variable, table or block in a
+compool is \code|DEF| or \code|REF| (\std{2.0}). A library module has no
+statements outside its subroutines (\std{1.2.2}). The declarations at the
+beginning of a library or main module, except \code|DEF| and \code|REF|
+specifications, and its subroutines without \code|DEF|, are internal to
+the module (\std{1.2.2}, \std{1.2.3}); data
+declared there, outside of any subroutine, is static (\std{2.1.5}).
+
+\section{External names: DEF and REF}\label{sec-mod-defref}
+
+A name declared with \code|DEF| or \code|REF| is \term{external}
+(\std{1.3.2}, \std{2.5}). The two words divide the work of a declaration
+between modules:
+\begin{itemize}
+\item A \term{DEF specification} (\st{def-specification}, \std{2.5.1})
+  declares an object and allocates its storage in the module that
+  contains it, like a definition with external linkage in C. It can
+  declare a scalar variable, a table, a block, a label, or a
+  \code|BLOCK INSTANCE| (Section~\ref{sec-mod-compools}). Its data is
+  static whether or not it says so, and can have an initial value.
+\item A \term{REF specification} (\st{ref-specification}, \std{2.5.2})
+  declares a name whose \code|DEF| is in another module, like an
+  \code|extern| declaration in C, and allocates nothing (\std{2.5.2}).
+  It can declare data, a label, or a subroutine
+  (Section~\ref{sec-proc-decl}). Its scalars and tables have no initial
+  values; its blocks may have some, but only for a \code|BLOCK INSTANCE|.
+\end{itemize}
+Neither can declare a constant, although a block declared with
+\code|DEF| or \code|REF| can contain constants. Every data declaration
+in a \code|REF| needs a corresponding \code|DEF| somewhere in the
+program, and every subroutine declared in a \code|REF| needs a
+definition preceded by \code|DEF| in a library or main module
+(\std{2.5.2}). For a subroutine, \code|DEF| stands before the definition
+at the module level (\std{1.2.2}), never before a declaration. Several
+declarations can share one \code|DEF| or \code|REF|:
+\begin{lstlisting}
+DEF BEGIN
+  ITEM TICKS U 15 = 0;
+  ITEM OVERRUNS U 15 = 0;
+END
+\end{lstlisting}
+
+External names can be used without any compool. Here a library module
+exports a counter and a procedure, and the main module imports both:
+
+\program{ch11/clock}
+\example{ch11/timer}
+
+The \code|REF| declarations stand before \code|PROGRAM|, which 1589C
+allows (\std{1.2.3}); \code|TICK| has no parameters, so its declaration
+ends with the null declaration \code|BEGIN END|.
+
+\begin{pitfall}
+A \code|DEF| and a \code|REF| must agree in name, type and all
+attributes, but the compiler checks this across modules only if they are
+connected by a compool (\std{2.5.1}). Had the main module declared
+\code|REF ITEM TICKS S 15;|, no diagnostic would be required. When
+\code|REF| is used outside of compools, ``the programmer is entirely
+responsible for the correct usage of those names'' (\std{2.5.2}).
+\end{pitfall}
+
+A \code|DEF| label makes the address of its statement available ``as
+linkage information'' to the environment of the program, but it does
+not make it a target for a \code|GOTO| from another module
+(\std{2.5.1}, \std{4.7}). No two external names in a program may have
+the same spelling (\std{1.3.2}), and an implementation may count fewer
+than the usual 31 characters of an external name (\std{8.2.1}).
+
+\section{Compools}\label{sec-mod-compools}
+
+A compool collects the declarations that several modules share, and its
+kinds of declarations have different effects:
+
+\program{ch11/tracks}
+
+\begin{itemize}
+\item The constant \code|MAXTRACKS| and the type \code|SPEED| are neither
+  \code|DEF| nor \code|REF|, and so not external. Each module that
+  imports them knows their values and definitions at compile time.
+\item The table \code|TRACK| and the variable \code|NTRACKS| are
+  \code|DEF| in the compool, so their storage is allocated with the
+  compool module itself (\std{1.2.1}, \std{2.5.2}): the compool is a module
+  of the program with data of its own. A module that imports them needs
+  no \code|REF| for them (\std{2.5.2}).
+\item \code|ADDTRACK| and \code|FASTEST| are \code|REF|: the compool
+  declares them, and some library or main module must define them with
+  \code|DEF|.
+\item The block \code|SETTINGS| is \code|REF| with initial values. Its
+  storage is allocated by the module that declares
+  \code|DEF BLOCK INSTANCE SETTINGS;|, and the initial values come from the
+  compool (\std{2.5.1}). The compool describes the block completely, and
+  the programmer chooses the module that holds it.
+\end{itemize}
+With \code|DEF| and \code|REF| in a compool, the programmer controls
+where storage is allocated: with the compool, or in the module that
+contains the \code|DEF| (\std{1.2.1}).
+
+The module that supplies the \code|DEF| for a name that a compool
+declares with \code|REF| should import the compool itself. Only then
+does the compiler check that the two agree (\std{2.5.2}), and that the
+heading of a subroutine definition matches the compool's declaration
+(\std{3.0}). A compool can import other compools; its \code|!COMPOOL|
+directives stand between \code|START| and \code|COMPOOL| (\std{1.2.1},
+\std{9.1}).
+
+\section{The !COMPOOL directive}\label{sec-mod-directive}
+
+The \term{compool directive} (\st{compool directive}, \std{9.1}) makes
+names declared in a compool available to the module being compiled,
+like an \code|import| or a \code|with| clause. Its forms are:
+
+\begin{center}
+\begin{tabular}{L{0.44\textwidth}L{0.46\textwidth}}
+\toprule
+Directive & Names made available \\
+\midrule
+\code|!COMPOOL ('TRACKS');| & all names declared in the compool \\
+\code|!COMPOOL 'TRACKS' NTRACKS, ADDTRACK;| & the names listed, and the
+  names they bring with them \\
+\code|!COMPOOL 'TRACKS' (TRACK);| & a table or block, and all names
+  declared in it \\
+\code|!COMPOOL;| or \code|!COMPOOL ();| & all names of an ``implicit
+  unnamed compool'' \\
+\code|!COMPOOL NTRACKS;| & the names listed, from the implicit unnamed
+  compool \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The meaning of the character literal is implementation-dependent
+(\std{9.1}); this book writes the name of the compool. The standard says
+nothing more about the implicit unnamed compool.
+
+A listed name brings related names with it, if they are declared in the
+same compool (\std{9.1}): the type name of a variable, table or block
+declared with one, and the type a pointer points to; the table of a
+table item; the enumerations used as dimensions of a table; the
+enumeration type and values of a variable of such a type; and the type
+names of the parameters and result of a subroutine. A table or block in
+parentheses brings all names declared in it and all type names it uses;
+without parentheses it brings none of its items. The main module of
+Section~\ref{sec-mod-complete} therefore writes \code|(TRACK)|, because
+it uses the item \code|TRKVALID|.
+
+\begin{pitfall}
+\code|!COMPOOL 'TRACKS';| is a syntax error. The literal must be
+followed by a list of names, or enclosed in parentheses to import
+everything (\std{9.1}).
+\end{pitfall}
+
+Compool directives must stand directly after \code|START| or after
+another compool directive (\std{9.1}), so a module that reads two
+compools has two directives in a row. An import is not passed on: the
+names a compool has imported from other compools are not made available
+by importing it, not even by the form that imports everything
+(\std{9.1}). A module that needs them must import their compool
+directly; there is no counterpart to the re-export (\code|pub use|) of
+Rust.
+
+\section{Scope of imported names}\label{sec-mod-scope}
+
+The imported names, the names of the compools and the name of the module
+itself form the compool scope, which encloses the scope of the module
+(\std{1.3.2}, Section~\ref{sec-scope}). Since no two names in one scope
+may have the same spelling, a module cannot import a name, say a
+constant \code|MAXLEN|, from two compools that both declare it;
+importing selected names avoids the clash. A module may, on the other
+hand, declare a name that it also imports: its own declaration is in an
+inner scope and hides the imported name there, and an external name
+cannot be used in a scope that contains an internal name of the same
+spelling (\std{1.3.2}).
+
+\section{Separate compilation, then and now}\label{sec-mod-compare}
+
+Modules are compiled separately and then bound together for execution
+(\std{1.1}), and the standard says what the compiler must check across
+modules. It does not say what a compool file contains, in what order
+modules are compiled, or how the compiled modules are bound together.
+
+A compool does the job of a C header with \code|extern| declarations,
+constants, \code|typedef|s and macros, and the checks correspond: a C
+compiler compares a definition with the \code|extern| declaration of a
+header only in a file that includes the header, as a J73 compiler
+compares a \code|DEF| with a compool's \code|REF| only in a module that
+imports the compool. Unlike a header, a compool is a module of its own,
+can allocate storage, and can be imported selectively. Ada's package
+specifications are closer in spirit, but Ada ties a specification to one
+body; any J73 module may supply the \code|DEF| for a subroutine that a
+compool declares. Rust takes a crate's interface from the crate itself;
+\code|use tracks::{NTRACKS, add_track};| corresponds to the import of
+selected names, and a \code|REF| outside of any compool to a declaration
+in an \code|extern| block, which the compiler takes on trust.
+
+\section{A complete program}\label{sec-mod-complete}
+
+The program consists of the compool \code|TRACKS| of
+Section~\ref{sec-mod-compools} and two modules. The library module
+imports the whole compool, supplies the storage of \code|SETTINGS|, and
+defines the two subroutines that the compool declares:
+
+\program{ch11/tracklib}
+
+The main module imports only what it uses. It calls the library through
+the compool and changes the table \code|TRACK| directly:
+
+\example{ch11/radar}
+
+The second call is rejected because its speed exceeds
+\code|MAXSPEED|, whose value 900 comes from the compool's declaration of
+\code|SETTINGS|. \code|NTRACKS| starts at its initial value 0 and counts
+the two accepted tracks. Once the main module has marked the second
+entry of \code|TRACK| invalid, \code|FASTEST| skips it. The results come back through
+\code|BYRES| parameters, so \code|OK1| to \code|OK3| need no values
+before the calls. Because both modules import \code|TRACKS|, the
+compiler checks the library's definitions of \code|ADDTRACK| and
+\code|FASTEST| against the compool's declarations, and both modules use
+\code|NTRACKS| and \code|TRACK| through the one declaration in the
+compool.

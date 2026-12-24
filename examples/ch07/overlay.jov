@@ -1,0 +1,6 @@
+TABLE SAMPLES(1:64) S 15;
+TABLE HISTOGRAM(0:15) U 15;
+ITEM PEAK S 15;
+ITEM SPARE'A U 8;
+OVERLAY SAMPLES : HISTOGRAM;       "HISTOGRAM reuses the storage of SAMPLES"
+OVERLAY PEAK, W 2, SPARE'A;        "an order, with two words skipped"

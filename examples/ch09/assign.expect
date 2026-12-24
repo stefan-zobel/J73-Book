@@ -1,0 +1,5 @@
+LOW     = 0
+HIGH    = 0
+INDEX   = 5
+SLOT(3) = 5
+SLOT(5) = 0

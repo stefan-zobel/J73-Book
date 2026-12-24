@@ -1,0 +1,218 @@
+\chapter{Introduction}\label{ch-intro}
+
+This chapter places J73 in its time and in the family of programming
+languages, explains the one thing that surprises every newcomer---the
+language has no input and output---and explains how the standard, and
+this book, deal with everything that depends on the machine. It ends
+with a first program and the conventions of the book.
+
+\section{JOVIAL}\label{sec-jovial}
+
+JOVIAL was designed at System Development Corporation (SDC) from late
+1958 on, under the direction of Jules Schwartz, for SACCS, the
+command-and-control system of the Strategic Air Command~\cite{schwartz}.
+It was based on the International Algebraic Language, the language that
+was later called Algol, and it began as ``OVIAL'', \emph{Our Version of
+the International Algebraic Language}. At a meeting early in 1959 the
+name became JOVIAL: \emph{Jules' Own Version of the International
+Algebraic Language}.
+
+The language went through several versions. J2 was delivered to SAC
+headquarters in March 1961; J3, developed in parallel in California,
+eventually became a standard, and in the mid-1960s JOVIAL was adopted as
+a standard language for the Air Force~\cite{schwartz}. In the early
+1970s a group formed by the Air Staff began a new standard version, J73,
+which according to Schwartz was ``the first version which, by design, is
+not upward-compatible with other versions''. His bibliography already
+lists a military standard for it, MIL-STD-1589, under the title
+``JOVIAL (J73/I)''. Three later editions of the standard followed:
+\begin{itemize}
+\item MIL-STD-1589A of 15 March 1979~\cite{manual},
+\item MIL-STD-1589B of 6 June 1980~\cite{std1589b}, and
+\item MIL-STD-1589C of 6 July 1984~\cite{std1589c}, which was first
+  prepared as a change notice to 1589B and then issued as a new edition
+  because of the extent of the changes.
+\end{itemize}
+This book describes the language of MIL-STD-1589C. When it says
+``the standard'', it means that document; when it says ``JOVIAL'' or
+``J73'', it means the language the standard defines.
+
+\section{What kind of language J73 is}\label{sec-kind}
+
+J73 is an imperative, block-structured, statically typed language meant
+to be compiled. Through JOVIAL it descends from the International
+Algebraic Language, later called Algol~\cite{schwartz}, and a
+programmer who knows C or Pascal will find
+the statements and the subroutines familiar: assignment, \code|IF|,
+\code|CASE|, loops, procedures and functions with parameters, and
+nested scopes.
+
+The type system and the treatment of data are where J73 is different.
+The language serves programs that run on a dedicated computer inside a
+larger system, such as an aircraft or a missile, and it gives the
+programmer exact control over how data is represented:
+\begin{itemize}
+\item Every numeric type states how many bits it needs. \code|S 15| is a
+  signed integer with 15 bits plus a sign, \code|U 8| an unsigned 8-bit
+  integer, and the compiler chooses the storage from these sizes.
+\item Fixed-point numbers are built in: \code|A 3,12| is a number with
+  3 integer bits and at least 12 fraction bits. Fixed-point arithmetic
+  computes with fractions using integer operations, which matters on a
+  processor without a fast floating-point unit.
+\item Bit strings, fixed-length character strings and enumerations are
+  types of their own.
+\item Records and arrays of records, called tables, can be laid out by
+  the compiler, packed, or placed by the programmer down to the word and
+  bit, so that a table can match a hardware register or a message format
+  exactly.
+\item The size of a word, of a byte, of the default integer and of
+  floating-point numbers are named constants of the language, the
+  \emph{implementation parameters}, and the meaning of a program is
+  defined in terms of them.
+\end{itemize}
+
+Just as important is what J73 does not have. There is no heap and no
+allocation on request, as with \code|malloc| or \code|new|, no garbage collection, no exceptions in the modern
+sense, no generics, no objects and no strings whose length changes at
+run time. A subroutine may be invoked recursively only if it is
+declared recursive (\std{3.1}); for such a subroutine the standard
+requires that its automatic local data be allocated anew on each entry.
+Pointers exist, but they point to data that the program declares or to
+addresses that it computes; nothing in the language allocates storage on
+request.
+
+Large programs are divided into separately compiled modules, and the
+declarations that several modules share are kept in a module of their
+own, a \emph{compool}. A compool is the counterpart of a header file in
+C, but it is a module of the language, and every use of its declarations
+is checked against them, much as an Ada compiler checks the uses of a package
+specification.
+
+\section{A language without input and output}\label{sec-no-io}
+
+J73 has no statements and no built-in subroutines for input and output.
+The programming manual of 1980 explains why~\cite[Section~1]{manual}:
+\begin{quote}
+``JOVIAL does not have any operations for input-output or file
+maintenance because it is assumed that a JOVIAL program runs in a
+relatively specialized environment that provides subroutines for those
+operations.''
+\end{quote}
+An embedded program typically does not print. It reads sensors and
+writes to actuators, displays and data buses, and each system does this
+in its own way. The standard defines no input and output at all. What
+it does provide is a door to the machine: each implementation supplies
+\st{machine-specific procedures and functions} for the instructions of
+the target computer that the language cannot express (\std{3.5}).
+Everything else a program needs from its surroundings comes, as the
+quotation says, from subroutines that its environment provides, and the
+standard says nothing about them. Chapter~10 returns to this.
+
+For this book it means that a program cannot show its result by printing
+it. An example that computes something is followed by the values its
+variables hold at the end, under the heading ``At the end:''. These
+values come from the rules of the standard, not from a run (see the
+preface).
+
+\section{What depends on the machine}\label{sec-machine}
+
+Many results in J73 depend on the machine: how many bits a word has,
+how many bits a variable of a given type actually occupies, how negative
+numbers are represented, how a fixed-point value is rounded when it is
+stored. The standard does not settle these questions, but it does not
+leave them vague either. It describes the machine as memory cells
+grouped into bits, bytes, words and address units, names the properties
+that matter as \term{implementation parameters}
+(\st{implementation parameters}, \std{1.4}), defines the language in
+terms of them, and requires that their values be specified as part of
+every implementation. A program can use them by name, like constants of
+its own: \code|BITSINWORD| is the number of bits in a word,
+\code|MAXINT(15)| the largest value of a signed integer with 15 bits
+plus a sign.
+
+This book does the same. It does not describe a particular machine or
+compiler. Where a result depends on the implementation, the book says
+so and states the result in terms of the implementation parameters, as
+the standard does. Occasionally a concrete number makes a rule easier to
+follow; it is then given strictly as a condition, as in ``if
+\code|BITSINWORD| is 16, \ldots''. The values shown after the examples
+are only those that the standard determines completely. The parameters
+are introduced where they are needed; Section~\ref{sec-implparams} and
+Appendix~A list them all.
+
+The standard also sets no minimum for the limits of an implementation:
+the largest integer size \code|MAXINTSIZE|, the largest floating-point
+precision \code|MAXFLOATPRECISION|, the number of significant digits
+\code|MAXSIGDIGITS| that count in a real literal, and the others. A type
+such as \code|S 31| or \code|F 36| in an example is legal, and a literal
+such as \code|0.0625| is exact, only on an implementation whose limits
+and number representation allow it.
+
+Some implementation parameters, though, follow from their definitions
+alone.
+\code|MAXINT(|$n$\code|)| is the largest integer representable in $n+1$
+bits including the sign, which is $2^n-1$, so \code|MAXINT(15)| is
+32767 on every implementation that supports the size 15. \code|MININT(|$n$\code|)|, the smallest
+such value, is computed ``using the implementation's method of
+representing negative numbers'' (\std{1.4}): it is $-2^n$ in two's
+complement, but $-(2^n-1)$ in one's complement or sign-magnitude, and the
+standard prescribes none of them.
+
+\section{A first program}\label{sec-first}
+
+The following program adds up the squares of the numbers 1 to 10:
+
+\example{ch01/sumsq}
+
+A J73 module begins with \code|START| and ends with \code|TERM|. This one
+is a \term{main module} (\st{main program module}), the module whose
+body is executed when the program starts; \code|PROGRAM SUMSQ| gives the
+program its name. The body is a block from \code|BEGIN| to \code|END|. It
+declares a variable, \code|TOTAL|, as an unsigned integer of 15 bits
+(\code|U 15|), and a second one, \code|NUM|, for the loop. It sets
+\code|TOTAL| to zero and runs a loop that starts \code|NUM| at 1, adds 1
+after each iteration, and stops when \code|NUM <= 10| is false; at the
+end, \code|NUM| is 11. When the end of the body is reached, the program
+is finished. (A loop variable can also be a single letter that declares
+itself; Chapter~9 explains why that is less simple than it looks.)
+
+The text between the double quotes is a comment. Statements and
+declarations end with a semicolon; \code|BEGIN|, \code|END|,
+\code|START| and \code|TERM| are not statements and need none. The
+assignment is written with a single \code|=|, as in C, but J73 has no
+\code|==|: in a condition, \code|=| compares, and the context decides
+which is meant.
+
+\section{Conventions of this book}\label{sec-conventions}
+
+Programs are written as in the standard, in upper case. The standard's
+character set has only upper-case letters. An implementation may permit
+lower-case letters outside character literals and comments, provided it
+treats them as the same as the corresponding upper-case letters
+(\std{8.1}). The comments in the examples are written in lower case for
+readability; lower-case letters belong to the implementation's
+\st{other characters}, which a comment may contain where the
+implementation provides them (\std{8.1}, \std{8.4}). In the listings,
+reserved words are printed in bold, the names of the implementation
+parameters (Section~\ref{sec-machine}) in a color of their own, and
+comments in italics.
+
+Terms are introduced in \emph{italics}. Where the standard uses a
+different term, it is given once, in sans-serif, like
+\st{item}; the glossary in Appendix~\ref{app-glossary} lists all of
+them. References to the standard are written \std{2.1.1.3}, meaning
+Section 2.1.1.3 of MIL-STD-1589C.
+
+Two kinds of boxes interrupt the text:
+
+\begin{machinenote}
+A machine note says what depends on the implementation: which
+implementation parameters a result depends on, and what the standard
+leaves to the compiler.
+\end{machinenote}
+
+\begin{pitfall}
+A pitfall describes a trap: a program that looks right, compiles, and
+does something other than what a programmer used to a current language
+would expect.
+\end{pitfall}

@@ -1,0 +1,18 @@
+START
+!SKIP T;                           "suppress the pairs marked T"
+PROGRAM LIMITER;
+BEGIN
+  ITEM SAMPLE S 15 = 120;
+  ITEM LIMITED S 15;
+  !BEGIN T;
+  ITEM CALLS U 15 = 0;
+  !END;
+  IF SAMPLE > 100;
+    LIMITED = 100;
+  ELSE
+    LIMITED = SAMPLE;
+  !BEGIN T;
+  CALLS = CALLS + 1;
+  !END;
+END
+TERM

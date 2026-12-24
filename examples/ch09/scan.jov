@@ -1,0 +1,45 @@
+START PROGRAM SCAN;
+BEGIN
+  TYPE LEVEL STATUS (V(LOW), V(NORMAL), V(HIGH), V(FAULT));
+  TABLE SAMPLE(1:10) S 15 = 12, 47, 0, 55, 103, 260, 98, 7, 999, 40;
+  TABLE TALLY(V(LOW):V(FAULT)) S 15 = 4(0);
+  ITEM NN S 15;                    "a control variable keeps its value"
+  ITEM CLASS LEVEL;
+  ITEM SKIPPED S 15 = 0;
+  ITEM ALARMS S 15 = 0;
+  ITEM FAULTAT S 15 = 0;
+  ITEM ALLCLEAR B;
+
+  FOR NN : 1 BY 1 WHILE NN <= 10;
+    BEGIN
+    IF SAMPLE(NN) = 0;             "0 means: no reading"
+      BEGIN
+      SKIPPED = SKIPPED + 1;
+      GOTO NEXTSAMPLE;
+      END
+    CASE SAMPLE(NN);
+      BEGIN
+      (1:49):    CLASS = V(LOW);
+      (50:99):   CLASS = V(NORMAL);
+      (100:500): CLASS = V(HIGH);
+      (DEFAULT): CLASS = V(FAULT);
+      END
+    TALLY(CLASS) = TALLY(CLASS) + 1;
+    CASE CLASS;
+      BEGIN
+      (V(FAULT)):          FAULTAT = NN;
+                           FALLTHRU
+      (V(HIGH)):           ALARMS = ALARMS + 1;
+      (V(LOW), V(NORMAL)): ;
+      END
+    IF CLASS = V(FAULT);
+      EXIT;                        "leaves the FOR loop"
+  NEXTSAMPLE:
+    END
+
+  IF ALARMS = 0;
+    ALLCLEAR = TRUE;
+  ELSE
+    ALLCLEAR = FALSE;
+END
+TERM

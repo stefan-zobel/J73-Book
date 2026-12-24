@@ -1,0 +1,16 @@
+START PROGRAM DANGLE;
+BEGIN
+  TYPE COUNTER U 15;
+  ITEM PC P COUNTER;
+  GETLOCAL(: PC);
+  @PC = 1;                         "SCRATCH need no longer exist"
+
+  PROC GETLOCAL(: RESULT);
+    BEGIN
+    ITEM RESULT P COUNTER;
+    ITEM SCRATCH COUNTER;          "automatic"
+    SCRATCH = 0;
+    RESULT = LOC(SCRATCH);         "legal"
+    END
+END
+TERM

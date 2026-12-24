@@ -1,0 +1,3 @@
+TYPE COUNTER U 15;
+ITEM PC P COUNTER = NULL;        "a pointer to a COUNTER"
+ITEM ANYWHERE P;                 "an untyped pointer"

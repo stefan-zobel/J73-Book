@@ -1,0 +1,35 @@
+START PROGRAM ABORTS;
+BEGIN
+  TABLE JOURNAL(1:3);
+    ITEM LOGVAL S 15 = 3(0);
+  ITEM DONE S 15 = 0;
+  ITEM FAILED B 1 = FALSE;
+  RUNALL(: JOURNAL, DONE) ABORT TROUBLE;
+  GOTO FINISH;
+TROUBLE:
+  FAILED = TRUE;
+FINISH:
+  ;
+
+  PROC RUNALL(: STEPS, COUNT);
+  BEGIN
+    TABLE STEPS(*);                  "reference"
+      ITEM STEP S 15;
+    ITEM COUNT S 15;                 "value-result"
+    ITEM IX S 15;
+    FOR IX : 0 BY 1 WHILE IX <= 2;
+      BEGIN
+        CHECKSTEP(IX);
+        STEP(IX) = 10 * (IX + 1);
+        COUNT = COUNT + 1;
+      END
+  END
+
+  PROC CHECKSTEP(NUMBER);
+  BEGIN
+    ITEM NUMBER S 15;
+    IF NUMBER = 2;
+      ABORT;
+  END
+END
+TERM

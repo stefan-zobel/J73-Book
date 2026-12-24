@@ -1,0 +1,21 @@
+START PROGRAM TRACKS;
+BEGIN
+  TABLE TRACK(1:3);                "an array of three records"
+    BEGIN
+    ITEM RANGE U 14;
+    ITEM BEARING U 9;
+    ITEM FRIENDLY B;
+    END
+  TABLE ORIGIN;                    "not dimensioned: one record"
+    BEGIN
+    ITEM ORIGIN'X S 15;
+    ITEM ORIGIN'Y S 15;
+    END
+  RANGE(1) = 1200;
+  BEARING(1) = 45;
+  FRIENDLY(1) = TRUE;
+  RANGE(2) = RANGE(1) + 300;
+  ORIGIN'X = 10;
+  ORIGIN'Y = -3;
+END
+TERM

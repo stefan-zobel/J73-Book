@@ -1,0 +1,31 @@
+START COMPOOL TELEM;
+"Declarations shared by the modules of the level monitor"
+
+TYPE MODE STATUS (V(IDLE), V(NORMAL), V(ALARM), V(FAULT));
+TYPE LEVEL A 7,8;                      "magnitude below 128"
+
+CONSTANT ITEM HIGHLEVEL LEVEL = 60.0;  "enter ALARM at or above"
+CONSTANT ITEM LOWLEVEL LEVEL = 40.0;   "leave ALARM below"
+CONSTANT ITEM SYNCCODE B 4 = 1B'1010'; "begins every good frame"
+CONSTANT ITEM MAXBAD U 15 = 2;         "bad frames in a row allowed"
+
+DEF TABLE FRAME W 2;                   "the frame last received"
+  BEGIN
+  ITEM SYNC B 4 POS(0,0);              "word 0, from bit 0"
+  ITEM SEQ U 12 POS(4,0);              "word 0, from bit 4"
+  ITEM RAW LEVEL POS(0,1);             "word 1, from bit 0"
+  END
+
+REF PROC SMOOTH(OLD, LATEST) LEVEL;
+  BEGIN
+  ITEM OLD LEVEL;
+  ITEM LATEST LEVEL;
+  END
+
+REF PROC ADVANCE(LEVELIN, BADIN : CURRENT);
+  BEGIN
+  ITEM LEVELIN LEVEL;
+  ITEM BADIN U 15;
+  ITEM CURRENT MODE;
+  END
+TERM

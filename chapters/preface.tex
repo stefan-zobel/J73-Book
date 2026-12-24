@@ -1,0 +1,77 @@
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+
+JOVIAL is one of the oldest programming languages. It was created at
+the end of the 1950s for the command-and-control systems of the United
+States Air Force~\cite{schwartz}, and its version J73, the subject of
+this book, was defined by a military standard of the Department of the
+Air Force. When J73 was
+new, its programming manual named the typical areas of application:
+``avionics, command and control, and missile flight
+control''~\cite[Section~1]{manual}.
+
+J73 is a language for programs that run close to the hardware, and it
+shows. A programmer says exactly how many bits an integer needs, computes
+with fixed-point numbers where a floating-point unit is too slow or
+missing, and lays out records down to the
+bit to match a hardware register or a message format. Many of these ideas
+are everyday concerns again for anyone who writes firmware in C or Rust,
+and some of them, such as integer types whose size is part of the type,
+are common in today's languages.
+
+What makes J73 hard to approach today is less the language than the way
+it is described. Its defining document, the military standard
+MIL-STD-1589C of 1984, defines the language construct by construct: a
+syntax rule in BNF, followed by its meaning and its constraints. It is precise, but it uses
+a vocabulary of its own: a variable is an \emph{item}, an array of records
+is a \emph{table}, an expression is a \emph{formula}, an enumeration is a
+\emph{status type}, and a module of shared declarations is a
+\emph{compool}. The programming manual of the time uses the same
+vocabulary.
+
+This book describes the language of MIL-STD-1589C in the words a
+programmer uses today. It assumes that the reader can program in some
+current language, preferably one close to the machine such as C, but it
+does not assume any particular one. The standard's own terms are not
+hidden, though: the standard and the programming manual use them. Where a concept is introduced, its name in the standard is
+given once, set in a sans-serif font like \st{this}. The index lists
+these names, and Appendix~\ref{app-glossary} is a glossary of all of
+them.
+
+\section*{Results from the standard}
+
+This book does not rely on any implementation of J73. Its results follow
+from the rules of the standard, not from a run, and the book never shows
+the output of a program. J73 has no input and output of its own anyway
+(Section~\ref{sec-no-io}). Where an example computes something, the
+values its variables hold at the end are shown after it.
+
+Every example and every result in this book was checked by hand against
+MIL-STD-1589C, and the text names the section of the standard that
+decides a question, in the form \std{2.1.1.3}. The book states nothing
+about the language that the standard does not support. Where the
+standard leaves a result to the implementation, such as the number of
+bits in a word, the book says so and gives the result in terms of the
+standard's implementation parameters (Section~\ref{sec-machine}),
+instead of inventing a machine.
+
+\section*{How the book is organized}
+
+Chapters~\ref{ch-intro} to~\ref{ch-scalars} introduce the language: where
+it comes from, how a program is built from modules, and the scalar types,
+which are the heart of J73. The following chapters cover declarations and
+storage, expressions and conversions, tables and their layout, pointers,
+statements, procedures and functions, modules and compools, and macros
+and directives. A larger example closes the main part. The appendices
+give a quick reference of the implementation parameters and built-in
+functions, the glossary, and the differences between MIL-STD-1589A,
+1589B and 1589C.
+
+The model for the choice of topics and their order is the
+\emph{Computer Programming Manual for the JOVIAL (J73)
+Language}~\cite{manual}, written for programmers when J73 was new. It
+describes the earlier version MIL-STD-1589A; where that version differs
+from MIL-STD-1589C, this book follows MIL-STD-1589C~\cite{std1589c}, and
+Appendix~C lists the differences that matter to a reader of the older
+literature. The bibliography lists these and the other works a reader may
+want to consult.

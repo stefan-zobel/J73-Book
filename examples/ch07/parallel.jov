@@ -1,0 +1,12 @@
+TABLE SERIAL'RADAR(0:2);           "serial: entry after entry"
+  BEGIN
+  !ORDER;
+  ITEM S'AZIMUTH U 9;
+  ITEM S'ELEVATION U 9;
+  END
+TABLE PARALLEL'RADAR(0:2) PARALLEL; "parallel: word 0 of all entries first"
+  BEGIN
+  !ORDER;
+  ITEM P'AZIMUTH U 9;
+  ITEM P'ELEVATION U 9;
+  END

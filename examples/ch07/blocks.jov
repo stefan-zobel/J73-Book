@@ -1,0 +1,23 @@
+START PROGRAM NAVIGATION;
+BEGIN
+  BLOCK NAVSTATE;                  "one contiguous area of storage"
+    BEGIN
+    ITEM FIXES U 10 = 0;
+    ITEM MODE STATUS (V(GPS), V(INERTIAL), V(DEAD'RECKONING))
+                     = V(INERTIAL);
+    TABLE WAYPOINT(1:20);
+      BEGIN
+      ITEM WP'NORTH S 15;
+      ITEM WP'EAST S 15;
+      END
+    BLOCK ERRORS;                  "a block within the block"
+      BEGIN
+      ITEM LAST'ERROR U 8 = 0;
+      ITEM ERROR'COUNT U 8 = 0;
+      END
+    END
+  FIXES = FIXES + 1;
+  WP'NORTH(1) = 250;
+  ERROR'COUNT = ERROR'COUNT + 1;
+END
+TERM

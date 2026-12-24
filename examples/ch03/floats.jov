@@ -1,0 +1,3 @@
+ITEM RATIO F;           "precision FLOATPRECISION"
+ITEM TEMP F 20;         "at least 20 mantissa bits"
+ITEM LATITUDE F 36;     "at least 36 mantissa bits"

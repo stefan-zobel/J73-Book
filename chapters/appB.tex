@@ -1,0 +1,71 @@
+\chapter{Glossary}\label{app-glossary}
+
+The terms of MIL-STD-1589C and the terms this book uses for them.
+
+\begin{longtable}{L{0.28\textwidth}L{0.33\textwidth}L{0.29\textwidth}}
+\toprule
+MIL-STD-1589C & This book & Remarks \\
+\midrule
+\endhead
+abort statement & non-local exit to a handler label & Chapter~9 \\
+actual parameter & argument & \\
+allocation permanence & storage duration & static or automatic \\
+attribute & type parameter & size, precision, scale, fraction \\
+automatic allocation & automatic storage & the default in subroutines \\
+bead & digit of a bit literal & 1 to 5 bits; Section~\ref{sec-bits} \\
+bit type (\code|B|) & bit string & \code|B 1| is the Boolean type \\
+block & contiguous group of data & like a Fortran COMMON block; Chapter~7 \\
+character type (\code|C|) & fixed-length character string & padded with blanks \\
+complete program & program & all modules, bound together \\
+compile-time formula & constant expression & \\
+compool, compool module & compool, shared-declaration module & like a header file, but checked \\
+compool directive & import & \code|!COMPOOL| \\
+constant item & named constant & Section~\ref{sec-constants} \\
+control item, control letter & loop variable & a single letter declares itself \\
+conversion & conversion, cast & \code|(* S 15 *)(XX)| \\
+DEF specification & definition with external linkage, export & Chapter~11 \\
+define declaration, define call & macro, macro call & Chapter~12 \\
+directive & compiler directive, pragma & begins with \code|!| \\
+entry & element (record) of a table & \\
+external name & name with external linkage & declared with \code|DEF| or \code|REF| \\
+fixed type (\code|A|) & fixed-point type & Q format \\
+floating type (\code|F|) & floating-point type & \\
+formal parameter & parameter & \\
+formula & expression & \\
+fraction specifier & fraction (bits right of the binary point) & \\
+implementation parameter & implementation parameter, target constant & like \code|<limits.h>| \\
+input parameter & in parameter & \\
+integer type (\code|S|, \code|U|) & signed, unsigned integer & size in bits, without sign \\
+item & scalar variable & \\
+item preset, table preset & initial value, initializer & \\
+like-option & record inclusion & Chapter~7 \\
+machine-specific subroutine & intrinsic provided by the implementation & for instructions the language cannot express \\
+main program module & main module & \\
+module & module, compilation unit & \\
+name & name, identifier & at least two characters \\
+nominal precision & nominal precision & scale plus fraction \\
+ordinary table & array of records with compiler-chosen layout & Chapter~7 \\
+output parameter & out or in-out parameter & value-result, result or reference \\
+overlay declaration & storage aliasing & like a C \code|union|; also fixes allocation order or an absolute address; Chapter~7 \\
+parallel structure & struct of arrays & \\
+pointer type (\code|P|) & pointer; typed or untyped & untyped is like \code|void *| \\
+precision & precision (mantissa bits) & \\
+procedure module & library module & \\
+REC, RENT & recursive, reentrant & Chapter~10 \\
+REF specification & extern declaration & Chapter~11 \\
+REP conversion & the raw bits of an object & like \code|bit_cast| \\
+round-or-truncate attribute & rounding mode & \code|R|, \code|T|, \code|Z| \\
+scale specifier & scale (bits left of the binary point) & \\
+serial structure & array of structs & \\
+specified table & table with explicit word and bit layout & like C bit fields \\
+statement name & label & \\
+status constant & enumerator & \code|V(ON)| \\
+status type & enumeration type & \\
+subroutine & procedure or function & \\
+table & array of records, or a single record & Chapter~7 \\
+table item & field & \\
+tight structure & bit-packed records & several entries in one word \\
+type class & kind of type & integer, floating, fixed, bit, character, status, pointer, table \\
+type declaration & type alias & structural, not nominal \\
+\bottomrule
+\end{longtable}

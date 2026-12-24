@@ -1,0 +1,26 @@
+START COMPOOL TRACKS;
+  CONSTANT ITEM MAXTRACKS S 15 = 8;
+  TYPE SPEED U 10;                   "knots"
+
+  DEF TABLE TRACK(1:MAXTRACKS);      "allocated with the compool"
+    BEGIN
+      ITEM TRKSPEED SPEED;
+      ITEM TRKVALID B 1;
+    END
+  DEF ITEM NTRACKS S 15 = 0;
+
+  REF BLOCK SETTINGS;                "allocated where DEF'd"
+    BEGIN
+      ITEM MINSPEED SPEED = 50;
+      ITEM MAXSPEED SPEED = 900;
+    END
+
+  REF PROC ADDTRACK(NEWSPEED : BYRES ADDED);
+    BEGIN
+      ITEM NEWSPEED SPEED;
+      ITEM ADDED B 1;
+    END
+  REF PROC FASTEST SPEED;
+    BEGIN
+    END
+TERM

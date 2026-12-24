@@ -1,0 +1,33 @@
+START PROGRAM BUFFERS;
+BEGIN
+  TYPE SAMPLES TABLE (1:4);
+    ITEM READING S 15;
+  TABLE BUFA SAMPLES = 10, 20, 30, 40;
+  TABLE BUFB SAMPLES = 4(0);
+  ITEM READY P SAMPLES = LOC(BUFA);     "the buffer to be read"
+  ITEM FILLING P SAMPLES = LOC(BUFB);   "the buffer being filled"
+  ITEM SWAP P SAMPLES;
+  ITEM FIRSTSUM S 15;
+  ITEM SECONDSUM S 15;
+
+  FIRSTSUM = TOTALOF(READY);
+  "fill the other buffer with the readings doubled"
+  FOR I : LBOUND(SAMPLES, 0) BY 1 WHILE I <= UBOUND(SAMPLES, 0);
+    READING(I) @ FILLING = 2 * READING(I) @ READY;
+  "exchange the roles of the buffers: only the pointers move"
+  SWAP = READY;
+  READY = FILLING;
+  FILLING = SWAP;
+  SECONDSUM = TOTALOF(READY);
+
+  PROC TOTALOF(BUF) S 15;          "the sum of the readings in BUF"
+    BEGIN
+    ITEM BUF P SAMPLES;
+    ITEM ACC S 15;
+    ACC = 0;
+    FOR I : LBOUND(SAMPLES, 0) BY 1 WHILE I <= UBOUND(SAMPLES, 0);
+      ACC = ACC + READING(I) @ BUF;
+    TOTALOF = ACC;
+    END
+END
+TERM

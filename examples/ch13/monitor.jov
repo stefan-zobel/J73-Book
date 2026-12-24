@@ -1,0 +1,44 @@
+START
+!COMPOOL ('TELEM');
+PROGRAM MONITOR;
+BEGIN
+  TABLE TESTFRAMES (1:8);              "recorded frames"
+    BEGIN
+    ITEM TSYNC B 4 = 3(1B'1010'), 1B'0110', 4(1B'1010');
+    ITEM TSEQ U 12 = 1, 2, 3, 4, 5, 6, 7, 8;
+    ITEM TLEVEL LEVEL = 40.0, 70.0, 80.0, 99.0,
+                        30.0, 20.0, 50.0, 90.0;
+    END
+  ITEM SMOOTHED LEVEL = 0.0;
+  ITEM STATE MODE = V(IDLE);
+  ITEM PREVIOUS MODE;
+  ITEM BADRUN U 15 = 0;                "bad frames in a row"
+  ITEM BADFRAMES U 15 = 0;             "bad frames in all"
+  ITEM ALARMS U 15 = 0;                "times ALARM was entered"
+  ITEM LASTSEQ U 12 = 0;               "number of the last good frame"
+  ITEM FRAMENO U 15;                   "the loop variable"
+
+  FOR FRAMENO : LBOUND(TESTFRAMES, 0) BY 1
+                WHILE FRAMENO <= UBOUND(TESTFRAMES, 0);
+    BEGIN
+    SYNC = TSYNC(FRAMENO);             "frame FRAMENO arrives"
+    SEQ = TSEQ(FRAMENO);
+    RAW = TLEVEL(FRAMENO);
+    IF SYNC = SYNCCODE;
+      BEGIN
+      BADRUN = 0;
+      LASTSEQ = SEQ;
+      SMOOTHED = SMOOTH(SMOOTHED, RAW);
+      END
+    ELSE
+      BEGIN
+      BADRUN = BADRUN + 1;
+      BADFRAMES = BADFRAMES + 1;
+      END
+    PREVIOUS = STATE;
+    ADVANCE(SMOOTHED, BADRUN : STATE);
+    IF STATE = V(ALARM) AND PREVIOUS <> V(ALARM);
+      ALARMS = ALARMS + 1;
+    END
+END
+TERM

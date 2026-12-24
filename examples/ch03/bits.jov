@@ -1,0 +1,9 @@
+START PROGRAM BITS;
+BEGIN
+  ITEM FLAGS B 8 = 4B'A5';         "10100101"
+  ITEM MASK B 16;
+  ITEM READY B = TRUE;             "B alone is B 1"
+  MASK = 3B'17';                   "001111, padded on the left"
+  FLAGS = FLAGS AND 1B'11110000';
+END
+TERM

@@ -1,0 +1,11 @@
+START PROGRAM ASSIGN;
+BEGIN
+  TABLE SLOT(1:5) S 15 = 5(0);
+  ITEM INDEX S 15 = 1;
+  ITEM LOW S 15;
+  ITEM HIGH S 15;
+  LOW, HIGH = 0;                   "both are set to 0"
+  INDEX, SLOT(INDEX) = 3;          "INDEX first, then SLOT(3)"
+  SLOT(INDEX), INDEX = 5;          "SLOT(3) first, then INDEX"
+END
+TERM

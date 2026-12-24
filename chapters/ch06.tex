@@ -1,0 +1,603 @@
+\chapter{Conversions and built-in functions}\label{ch-conv}
+
+J73 is strict about types, but not rigid. Within a kind of type, values
+move from one size to another under a few rules; between kinds, nothing happens
+unless the program says so, with an explicit conversion. This chapter
+first collects the rules of \std{7.0}: when two types are the same, where
+the compiler converts on its own, and which explicit conversions exist,
+including the conversion \code|REP| that exposes the raw bits of an
+object. The second half describes the built-in functions of \std{6.3}:
+substrings and shifts, absolute value and sign, the sizes of objects, the
+bounds of tables, and the first, last and next value of an enumeration.
+
+\section{When two types are the same}\label{sec-conv-equiv}
+
+Section~\ref{sec-typedecl} introduced the principle: a type name is an
+abbreviation of its definition, so J73 compares types by structure, not
+by name, and the rules for the scalar types compare only the parameters
+written in the type (\std{7.0}). The rounding mode does not count:
+\code|A,R 2,13| and \code|A,T 2,13| are the same type. Nor does what the
+machine provides: \code|F 20| and \code|F 23| are different types even
+where both are stored in the same format.
+
+Two enumeration types are the same if their sizes are equal and their
+lists contain the same enumerators: in the same order if both have the
+default representation, with identical representations if both specify
+them. Pointers are the one exception to structural equivalence: two
+typed pointer types are the same only if they refer to the same type
+declaration, because a type name in a pointer type is \emph{not} an
+abbreviation (\std{2.2}). After \code|TYPE FEET S 15;| and
+\code|TYPE METERS S 15;|, \code|FEET| and \code|METERS| are the same type,
+but \code|P FEET| and \code|P METERS| are not. Two tables, finally, have
+the same type if their structure, layout, fields and numbers of elements
+agree (Chapter~7); the names of the fields and the bounds of the
+dimensions may differ, so a table indexed from 1 to 10 and one indexed
+from 0 to 9 can have the same type.
+
+Some places require types that match exactly, and there no implicit
+conversion takes place (\std{7.0}): a table argument and its parameter
+(\std{3.3}); the operands of a comparison of enumerations, and of a
+comparison of pointers unless one is untyped (\std{5.2.1}); the indices
+of a constant table (\std{6.2}); and, for the scales only, the operands
+of a fixed-point addition or subtraction (\std{5.1.3}).
+
+\section{Implicit conversions}\label{sec-conv-implicit}
+
+Section~\ref{sec-implicit} listed the implicit conversions. They take
+place wherever a value goes into an object or a position of a given
+type: the value of an assignment, converted for each target separately
+if there are several (\std{4.1}); an initial value (\std{2.1.6}); the
+values that a loop assigns to its loop variable (\std{4.2}); an argument
+for a scalar parameter (\std{3.3}); a table index (\std{6.1}); and the
+values of the alternatives of a \code|CASE| (\std{4.4}). In addition, the
+shorter of two bit strings or character strings is converted to the
+length of the longer in a comparison (\std{5.2.1}), and the shorter
+operands of \code|AND|, \code|OR|, \code|XOR| and \code|EQV| are padded
+on the left with zeros (\std{5.2}).
+
+\example{ch06/implicit}
+
+\code|TAG| and \code|INITIALS| receive the same value, the three
+characters \code|'J73'|, and each converts it to its own length.
+
+There are no implicit conversions between kinds, none for the argument
+of an explicit conversion (\std{7.0}), none in the places of exact match
+above, and none in a condition: \code|IF| and \code|WHILE| require a
+\code|B 1| and do not cut down a longer bit string (\std{5.2.2}). A real
+literal is converted only to a fixed-point or floating-point type
+(\std{8.3.1}). With the variables of the example, these lines are
+illegal:
+
+\begin{lstlisting}
+COUNT = 2.5;        "a real literal is not converted to an integer"
+COARSE = FINE;      "A 4,8 to A 2,4: a smaller scale and fraction"
+IF CODE;            "a condition must be a B 1"
+\end{lstlisting}
+
+For implicit floating-point and fixed-point conversions, \std{7.0} says
+expressly that they do not change the numeric value; to store an
+\code|F 36| value in an \code|F 20| variable, the program converts it
+explicitly, as in \code|SHORT = (* F,R 20 *)(LONG);|. An integer
+conversion can go to a smaller type, and for every conversion, implicit
+or explicit, \std{7.0} states one rule: if the converted value is not in
+the range of the target type, the conversion is illegal. A compiler must
+report the errors that can be detected at compile time; it is not
+required to generate checks at run time (foreword of 1589C).
+
+Apart from the cutting off of bit strings and character strings, which
+the example shows, the one implicit conversion that can change a value
+is the storing of a fixed-point value in a field of a packed table. Such a field may have
+fewer bits than a variable of the same type, because it needs no more
+than the nominal precision plus a sign (\std{2.1.1.3}); the value is then
+rounded or truncated as the rounding mode of the field says (\std{7.0}).
+
+An enumerator that belongs to several types, such as \code|V(IDLE)| in
+the example, takes its type from the context in eight kinds of places
+(\std{7.0}): from the target of an assignment, the parameter of an
+argument, the dimension of a table index or a preset index, the loop
+variable of an initial value, the object being initialized, the other
+operand of a comparison, the selector of a \code|CASE|, and the other
+bound of a dimension. In a comparison and in a pair of bounds, the other
+side decides only if its own type is determined without the enumerator. Everywhere else the program names
+the type with a conversion: \code|SMALLMODE(V(IDLE))|.
+
+\section{Explicit conversions}\label{sec-conv-explicit}
+
+An explicit conversion is written as a type in the brackets \code|(*| and
+\code|*)|, followed by the converted expression in parentheses, as in
+\code|(* A,R 2,13 *)(RATIO)| (\std{7.0}). Where the type is a single
+letter or a type name, the brackets can be left out:
+\code|F(COUNT)|, \code|ALTITUDE(READING)|. The letters that can stand alone are \code|S|, \code|U|, \code|F|,
+\code|B|, \code|C| and \code|P|; a fixed-point type that is written out
+always needs its scale and therefore the brackets. An enumeration type and a table type
+can be named in a conversion only by a type name. A parameter that is
+left out has its default, as in a declaration (\std{7.0}): \code|S| means
+\code|S INTPRECISION|, \code|F| means \code|F FLOATPRECISION|, \code|B|
+means \code|B 1|, \code|C| means \code|C 1|, and \code|P| is the untyped
+pointer.
+
+\begin{pitfall}
+The short forms do not mean ``as long as needed''. \code|C(NAME)| is the
+first character of \code|NAME|, and \code|B(XX)| a single bit. A
+conversion that is meant to keep a length must state it.
+\end{pitfall}
+
+Not every kind of value can be converted to every kind of type. The
+following table collects the permitted conversions of \std{7.0}; an empty
+field means that the conversion is illegal:
+
+\begin{center}
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+From \textbackslash\ to & \code|B| & \code|S|, \code|U| & \code|F| & \code|A| & \code|C| & status & \code|P| & table \\
+\midrule
+bit string     & yes & $\le$ & $=$ & $=$ & $=$ & $=$ & $=$ & $=$ \\
+integer        & yes & yes & yes & yes &     &     & yes &     \\
+floating point & yes & yes & yes & yes &     &     &     &     \\
+fixed point    & yes & yes & yes & yes &     &     &     &     \\
+character      & yes &     &     &     & yes &     &     &     \\
+enumeration    & yes &     &     &     &     & a   &     &     \\
+pointer        & yes & yes &     &     &     &     & yes &     \\
+table          & yes &     &     &     &     &     &     & a   \\
+real literal   & f   & yes & yes & yes &     &     &     &     \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The entries mean: $\le$ and $=$, the length of the bit string
+must be at most or exactly the \code|BITSIZE| of the target type
+(Section~\ref{sec-conv-bits}); a, only to an equivalent type, which
+asserts the type, or for enumerations also to a type that differs only
+in its size; f, a real literal in a bit conversion is not one of the
+places of \std{8.3.1} that give it a type, so it is a floating-point value
+of the default precision there. Everything except a block can be
+converted to a bit string; that is the escape hatch through which all
+other combinations go, at the price of depending on representations.
+
+Two more rules apply to explicit conversions. A conversion of a value
+that is known at compile time is itself known at compile time, except
+for \code|REP| (\std{5.0}), so conversions can be used in constant
+expressions. And in general the converted expression is evaluated by the
+usual rules first, and then converted: \code|(* F *)(COUNT + 1)| adds
+two integers and converts the sum (\std{5.1.2}). The exception is a
+fixed-point conversion of a fixed-point expression: its operator is
+evaluated exactly, and the exact result is converted (\std{5.1.3}).
+
+\section{Numeric conversions and rounding}\label{sec-conv-numeric}
+
+Integers, floating-point and fixed-point values can be converted into one
+another in every direction (\std{7.0}). The rounding mode of the
+conversion decides how a value that the target cannot represent exactly
+is reduced:
+
+\example{ch06/numconv}
+
+\code|R| rounds 2.75 to 3, \code|T| truncates $-2.75$ down to $-3$, and
+\code|Z| truncates it toward zero to $-2$. Without a mode, the direction
+is up to the implementation: the value is truncated ``in an
+implementation-dependent manner'' (\std{2.1.1.1}). The conversions name
+the size 15 because a bare \code|S| means \code|S INTPRECISION|, and the
+standard gives no lower limit for \code|INTPRECISION|.
+
+\code|HALF| shows a trap. The rounding mode of a conversion applies to
+the value it receives, and the integer division \code|COUNT / 2| has
+already produced 3, truncated toward zero (\std{5.1.1}); \std{5.1.1}
+states expressly that \code|R|, \code|T| and \code|Z| in a conversion do
+not affect integer division. To divide without losing the fraction,
+convert the operand first: \code|EXACT| divides the fixed-point value
+7.0 by 2 and gets 3.5.
+
+For a conversion to a floating-point or a fixed-point type, \std{7.0}
+adds that rounding and truncation are performed with respect to the
+\emph{implemented} precision of the target type, that is, with
+\code|IMPLFLOATPRECISION| and \code|IMPLFIXEDPRECISION| of
+Section~\ref{sec-implparams}, not with the precision written in the type.
+
+\begin{machinenote}
+A conversion to a fixed-point type with fewer fraction bits does not
+necessarily remove the extra bits. \code|(* A,R 3,1 *)(GAIN)| asks for
+multiples of $1/2$. The scale is exact, but the fraction is a minimum
+(\std{2.1.1.3}), so if \code|IMPLFIXEDPRECISION(3,1)| is 5 or more, the
+implementation keeps at least two fraction bits, and the value 2.75
+survives the conversion unchanged. Only if it is 4 must the value be
+rounded, and since 2.75 lies exactly halfway between 2.5 and 3, the
+standard does not say which of the two results (see the following
+pitfall).
+\end{machinenote}
+
+\begin{pitfall}
+\code|R| rounds to the nearest value, but \std{2.1.1.1}--\std{2.1.1.3}
+do not say what it does with a value exactly halfway between two
+candidates. \code|(* S,R 15 *)(2.5)| is 2 or 3, depending on the
+implementation.
+\end{pitfall}
+
+A real literal can be the argument of an integer conversion, and it is
+then converted directly to the integer type (\std{8.3.1}); this is how
+\code|(* S,R 15 *)(2.7)| in Section~\ref{sec-rounding} gets its value.
+The quotient of two fixed-point values, an integer divided by a
+fixed-point value, and a product whose precision would exceed
+\code|MAXFIXEDPRECISION| or whose scale would lie outside $-127$ to
+$+127$ \emph{must} be converted explicitly to a type of
+the programmer's choice (\std{5.1.3}); Chapter~5 explains why.
+
+\section{Bit strings and representations}\label{sec-conv-bits}
+
+A conversion to a bit string type \code|B |$n$ takes the rightmost $n$
+bits of the representation of the object, and pads it on the left with
+zeros if it has fewer bits (\std{7.0}). Two refinements apply: for a
+table or an entry of a table, the unused filler bits between the fields
+are part of the representation; for a character string, filler bits
+between characters and unused bytes after its end are not.
+
+\begin{machinenote}
+Apart from these two refinements, \std{7.0} does not say whether unused
+bits of the storage of a scalar variable belong to its
+``representation''. To resize a value that is already a bit string, an
+assignment to a variable of the wanted length is the safer way: the
+implicit conversion is defined on the value.
+\end{machinenote}
+
+The conversion \code|REP| goes one step further: \code|REP(XX)| is the
+complete storage of \code|XX| as a bit string, as long as the number of
+bits that \code|XX| actually occupies, filler bits and unused bytes
+included (\std{7.0}). For a table, that is \code|BITSIZE| of the table.
+\code|REP| is the J73 counterpart of \code|std::bit_cast| or of looking at
+an object through an \code|unsigned char| pointer, with restrictions:
+it applies only to named variables, and not to tables with \code|*|
+dimensions, to entries of parallel tables, or to tables of more than
+\code|MAXBITS| bits. Its value is never known at compile time
+(\std{5.0}).
+
+\code|REP| can also be the target of an assignment or an output argument
+(\std{6.1}). The assigned bit string then replaces the storage of the
+variable, after the usual implicit conversion to its length. With a short
+value, that conversion pads with zeros on the left, so
+\code|REP(HISTORY) = 1B'0';| sets every bit of the table \code|HISTORY|
+to zero, whatever its layout---the J73 \code|memset|.
+
+\subsection*{From bit strings}
+
+In the other direction, a bit string is ``treated as representing the
+value'' of the target type (\std{7.0}). For an integer type, the bit
+string may be shorter than or as long as \code|BITSIZE| of the type (the
+size plus one for \code|S|, the size for \code|U|), and a shorter one is
+padded on the left with zeros. For every other kind, the lengths must be
+equal, and for an enumeration, the value must also lie within the range
+of values of the type. The function \code|BITSIZE| (Section~\ref{sec-conv-sizes})
+supplies the length that a program needs:
+
+\program{ch06/rawbits}
+
+\code|CODE| receives the code of the character \code|'A'|, \code|IMAGE|
+the bits of the floating-point value 0.5, and \code|BACK| the value that
+these bits represent, which is the value of \code|RATE| again. \code|FIELD| takes the two
+leftmost bits of \code|DEVREG|, and \code|MODE(FIELD)| reads them as an
+enumerator of \code|MODE|; \code|BITSIZE(MODE)| is 2, the length that
+the conversion requires. Both \code|WIDE| and \code|MODE| are type names
+used as conversions.
+
+\begin{machinenote}
+Which values these conversions produce depends on the implementation:
+the code of a character on its character set (\std{8.3.4}), the bits of
+a number on how the machine represents numbers, which the standard
+does not prescribe, and the bits of a pointer on its addresses. On a machine
+that stores unsigned integers in plain binary, \code|(* U 4 *)(1B'1010')|
+is 10. \code|REP(HISTORY) = 1B'0';| is legal only if the table has at
+most \code|MAXBITS| bits.
+\end{machinenote}
+
+\section{Characters, enumerations, pointers and tables}\label{sec-conv-other}
+
+\paragraph{Characters.} A conversion to \code|C |$n$ takes the leftmost
+$n$ characters and pads with blanks on the right (\std{7.0}), like the
+implicit conversion. Between numbers and characters there is no direct
+conversion; the way goes through a bit string, as in the program above,
+and back as \code|(* C 1 *)((* B BITSINBYTE *)(CODE))|.
+
+\paragraph{Enumerations.} A conversion to an enumeration type has two
+uses. With an enumerator or a value of the same type, it asserts the
+type: \code|DOOR(V(OPEN))| says which \code|V(OPEN)| is meant
+(\std{7.0}). With a bit string, it reads the bits as a representation.
+An enumeration value cannot be converted to a different enumeration type,
+except one that differs only in its size, without going through a bit
+string, and it cannot be converted to an integer directly. The
+representation of an enumerator is accessible only as bits:
+\code|(* B BITSIZE(PHASE) *)(NOW)|.
+
+\paragraph{Pointers.} A typed pointer converts implicitly to an untyped
+one; the other direction needs a conversion, and an untyped pointer must
+be converted to a typed one before it can be followed or assigned to a
+typed pointer (\std{2.1.1.7}). After a conversion to another pointer
+type, the pointer ``will be considered as a pointer of the specified
+type'' (\std{7.0}). A conversion between a pointer and an integer goes
+through \code|B BITSINPOINTER| (\std{7.0}); for a conversion to an
+integer, \code|BITSIZE| of the integer type must therefore be at least
+\code|BITSINPOINTER|. Chapter~8 shows these conversions at work.
+
+\paragraph{Tables.} A table is never converted implicitly. A conversion to
+a table type, written with a table type name, asserts the type of a table
+of that type, or reads a bit string of exactly the length of the table
+type as a table (\std{7.0}). To turn a table into a table of another
+type, a program must go through a bit string.
+
+\section{The built-in functions}\label{sec-conv-builtins}
+
+J73 has a fixed set of built-in functions (\st{intrinsic functions},
+\std{6.3}). Their names are reserved words. The following table lists
+them with the types of their arguments and results; the implementation
+parameters with arguments, such as \code|MAXINT(|$n$\code|)|, are not
+built-in functions; they were described in
+Section~\ref{sec-implparams}.
+
+\begin{center}
+\small
+\begin{tabular}{L{0.24\textwidth}L{0.33\textwidth}L{0.33\textwidth}}
+\toprule
+Function & Arguments & Result \\
+\midrule
+\code|LOC(|$x$\code|)| & variable, label, subroutine, block &
+  pointer, typed or untyped \\
+\code|NEXT(|$p$\code|,|$n$\code|)| & pointer, integer & type of $p$ \\
+\code|NEXT(|$s$\code|,|$n$\code|)| & enumeration, integer & type of $s$ \\
+\code|BIT(|$b$\code|,|$f$\code|,|$n$\code|)| & bit string, integer,
+  integer & bit string, length of $b$ \\
+\code|BYTE(|$c$\code|,|$f$\code|,|$n$\code|)| & character string,
+  integer, integer & character string, length of $c$ \\
+\code|SHIFTL(|$b$\code|,|$n$\code|)|, \code|SHIFTR(|$b$\code|,|$n$\code|)|
+  & bit string, integer & type of $b$ \\
+\code|ABS(|$x$\code|)| & number & type of $-x$ \\
+\code|SGN(|$x$\code|)| & number & \code|S 1| \\
+\code|BITSIZE(|$x$\code|)|, \code|BYTESIZE(|$x$\code|)|,
+  \code|WORDSIZE(|$x$\code|)| & expression, block name, type name &
+  \code|S MAXINTSIZE| \\
+\code|LBOUND(|$t$\code|,|$d$\code|)|, \code|UBOUND(|$t$\code|,|$d$\code|)|
+  & table or table type, constant integer & type of dimension $d$ \\
+\code|NWDSEN(|$t$\code|)| & table or table type & \code|S|, default size \\
+\code|NENT(|$t$\code|)| & table or table type &
+  \code|S IMPLINTSIZE(MINSIZE(|$e$\code|))| \\
+\code|FIRST(|$s$\code|)|, \code|LAST(|$s$\code|)| & enumeration value or
+  type & that enumeration type \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Most of these functions yield values known at compile time when their
+arguments are (\std{5.0}). \code|LBOUND|, \code|FIRST| and \code|LAST|
+always do, even with a variable as the argument, since only its type
+matters; \code|UBOUND| and \code|NENT| do unless the table has \code|*|
+dimensions; \code|LOC| never does. Built-in functions can therefore appear
+in the sizes of types and in initial values, as the complete program at
+the end of this chapter shows.
+
+\section{Substrings and shifts}\label{sec-conv-substr}
+
+\code|BIT(|$b$\code|,|$f$\code|,|$n$\code|)| selects the $n$ bits of the
+bit string $b$ that start at bit $f$, counting from zero at the left
+(\std{6.3.3}). \code|BYTE(|$c$\code|,|$f$\code|,|$n$\code|)| does the same
+for the characters of a character string (\std{6.3.4}). The substring
+must lie within the string, and $n$ must be greater than zero; neither
+$f$ nor $n$ has to be known at compile time.
+
+The result does \emph{not} have the length $n$. It has the length of the
+whole argument: \code|BIT| places the substring at the right and fills
+the left with zeros, \code|BYTE| places it at the left and fills the
+right with blanks. This is what the implicit conversions expect: assigned
+to a variable of length $n$, the result loses exactly its padding, and in
+a comparison with a short bit literal, the literal is padded in the same
+way.
+
+Both functions can also be the target of an assignment or an output
+argument (\std{6.1}), and then designate the substring of a variable: the
+assigned value replaces those bits or characters and leaves the rest of
+the variable unchanged. Such a \term{pseudo-variable} has the length $n$,
+and the assigned value is converted to it like any assigned value.
+
+\code|SHIFTL| and \code|SHIFTR| shift a bit string to the left or right by
+a number of positions, filling with zeros; the bits shifted out are lost,
+and a count at least as large as the length yields all zeros
+(\std{6.3.5}). The count must be between 0 and \code|MAXBITS|. The result
+has the type of the argument.
+
+\example{ch06/fields}
+
+\code|WORD| starts as \code|4B'A5C3'|. Its leftmost eight bits, moved to
+the right of a 16-bit result, give \code|HIGH|; bits 4 to 7, cut to
+four bits by the assignment, give \code|NIBBLE|. The shifts move all
+bits by 4 and 12 positions. The assignment to \code|BIT(WORD, 0, 4)|
+replaces the first hexadecimal digit only. \code|BYTE| works the same
+way on the characters of \code|NAME|.
+
+\begin{pitfall}
+The padding stays until something removes it. With an 8-bit
+\code|FLAGS|, \code|BIT(FLAGS, 3, 1)| is again a \code|B 8|, so
+\code|IF BIT(FLAGS, 3, 1);| is an error: a condition must be one bit
+long, and a longer bit string is not truncated to one there
+(\std{5.2.2}, \std{7.0}). The explicit conversion
+\code|(* B 1 *)(BIT(FLAGS, 3, 1))| takes the rightmost bit, which is
+the selected one (\std{7.0}). In the same way,
+\code|(* B 8 *)(BYTE(NAME, 0, 1))| takes the rightmost eight bits of the
+padded result, which belong to a padding blank and not to the first
+character of \code|NAME|. Cut the result to its length first:
+\code|(* B 8 *)((* C 1 *)(BYTE(NAME, 0, 1)))|.
+\end{pitfall}
+
+\begin{pitfall}
+A shift does not widen its argument. \code|SHIFTL(ALARM, 13)| with a
+\code|B 3| variable is all zeros, because the result is again a
+\code|B 3|. To place a short field into a longer word, assign it to the
+word first and shift there, or assign it to a \code|BIT| pseudo-variable
+of the word, as the program at the end of this chapter does.
+\end{pitfall}
+
+\section{Absolute value and sign}\label{sec-conv-abssgn}
+
+\code|ABS(|$x$\code|)| is the absolute value of a number (\std{6.3.6}).
+The standard defines it as $-x$ for negative $x$ and $+x$ otherwise and
+gives no separate result type; the type is therefore that of an
+expression with a sign in front (\std{5.1.1}--\std{5.1.3}): for an integer
+of size $n$ it is \code|S IMPLINTSIZE(|$n$\code|)|, signed also for an
+unsigned argument, and for a floating-point or fixed-point argument it is
+the type of the argument.
+
+\code|SGN(|$x$\code|)| is $+1$, $0$ or $-1$, depending on whether $x$ is
+positive, zero or negative, and has the type \code|S 1| (\std{6.3.7}).
+
+\begin{pitfall}
+The absolute value of the most negative value need not fit. If
+\code|IMPLINTSIZE(|$n$\code|)| is $n$, \code|ABS| of an \code|S |$n$ has
+the type \code|S |$n$; if moreover \code|MININT(|$n$\code|)| is
+\code|-MAXINT(|$n$\code|)-1|, as in two's complement, the absolute value
+of \code|MININT(|$n$\code|)| lies outside that type, which violates a
+constraint of \std{5.1.1} that need not be checked at run time.
+\end{pitfall}
+
+\section{Sizes}\label{sec-conv-sizes}
+
+\code|BITSIZE|, \code|BYTESIZE| and \code|WORDSIZE| give the
+\emph{logical} size of an expression, a block or a type in bits, bytes
+and words; the result has the type \code|S MAXINTSIZE| (\std{6.3.8}).
+They correspond to \code|sizeof| in C, with the difference that the
+logical size is defined by the type, not by the storage:
+
+\begin{center}
+\begin{tabular}{L{0.32\textwidth}L{0.58\textwidth}}
+\toprule
+Argument & \code|BITSIZE| \\
+\midrule
+\code|B |$n$, \code|U |$n$ & $n$ \\
+\code|S |$n$ & $n+1$ \\
+\code|A |$s$\code|,|$f$ & $s+f+1$ \\
+\code|C |$n$ & $n\cdot{}$\code|BITSINBYTE| \\
+pointer & \code|BITSINPOINTER| \\
+floating point & the bits of storage the object actually occupies \\
+enumeration & its size as defined in \std{2.1.1.6}, written or by
+  default, plus one if a representation is negative \\
+table or entry, not tight & from the first bit of the first word to the
+  last bit of the last word it occupies \\
+entry of a tight table & the bits per entry \\
+tight table & from the first bit of the first word to the last bit of
+  the last entry \\
+entry that is a single scalar & \code|BITSIZE| of the scalar \\
+block & the words it occupies times \code|BITSINWORD| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code|BYTESIZE| and \code|WORDSIZE| are \code|BITSIZE| divided by
+\code|BITSINBYTE| and \code|BITSINWORD|, rounded up. \code|BITSIZE| must
+not be applied to an argument of more than
+\code|MAXINT(MAXINTSIZE)/BITSINWORD| words, \code|BYTESIZE| not to one of
+more than \code|MAXINT(MAXINTSIZE)/BYTESINWORD| words.
+
+So a variable of type \code|S 15| has the \code|BITSIZE| 16, whatever
+\code|IMPLINTSIZE(15)| is, and a \code|C 5| has the \code|BYTESIZE| 5 on
+any machine. For an enumeration, \std{6.3.8} takes the minimum number
+of bits to be allocated as defined in \std{2.1.1.6}, that is, the size
+written after \code|STATUS| or, without one, the minimum that the
+representations need:
+\code|STATUS (V(LOW), V(MEDIUM), V(HIGH), V(SEVERE), V(CRITICAL))| has
+the representations 0 to 4, and its \code|BITSIZE| is 3, since
+\code|MAXINT(2)| is 3 and \code|MAXINT(3)| is 7; with \code|STATUS 8| in
+front of the same list, the \code|BITSIZE| is 8.
+
+The size of the storage that a variable actually occupies is a different
+question, which \code|BITSIZE(REP(|$x$\code|))| answers. For a fixed-point
+variable, that size minus one is its implemented precision
+(\std{2.1.1.3}).
+
+\begin{machinenote}
+The sizes of floating-point values, pointers, tables and blocks depend on the
+implementation, and so do \code|WORDSIZE| and, except for character
+strings, \code|BYTESIZE|. Programs use these functions precisely to avoid
+writing such numbers down.
+\end{machinenote}
+
+\section{Bounds and numbers of entries}\label{sec-conv-tablefns}
+
+Four functions describe tables; each takes the name of a table or of a
+table type. \code|LBOUND(|$t$\code|,|$d$\code|)| and
+\code|UBOUND(|$t$\code|,|$d$\code|)| give the lower and upper bound of a
+dimension, numbered from 0 for the leftmost, and $d$ must be a constant
+(\std{6.3.9}). The result has the type of the dimension, so for a table
+indexed by an enumeration, it is an enumerator. \code|NENT(|$t$\code|)| is
+the number of entries, the product of the numbers of elements of all
+dimensions (\std{6.3.12}), and \code|NWDSEN(|$t$\code|)| the number of
+words allocated to each entry (\std{6.3.10}). \code|NENT| has the type
+\code|S IMPLINTSIZE(MINSIZE(|$e$\code|))| for a table of $e$ entries, and
+\code|S IMPLINTSIZE(MINSIZE(MAXTABLESIZE))| for a table with \code|*|
+dimensions; \code|NWDSEN| has the type \code|S| of the default size:
+
+\begin{lstlisting}
+TABLE GRID (1:4, 0:9) U 8;   "LBOUND(GRID, 0) = 1, UBOUND(GRID, 1) = 9"
+                             "NENT(GRID) = 40"
+\end{lstlisting}
+
+For a table parameter declared with \code|*| dimensions (Chapter~10),
+\code|LBOUND| is always 0 and \code|UBOUND| is the number of elements of
+the argument minus one. \code|NWDSEN| of a specified table
+with \code|W |$n$ is $n$ (\std{2.1.2.4}); for other tables, it depends on the layout
+that the compiler chooses.
+
+\section{First, last and next}\label{sec-conv-statusfns}
+
+\code|FIRST| and \code|LAST| give the enumerator with the lowest and with
+the highest representation of an enumeration type; the argument is the
+type name or a value of the type (\std{6.3.11}). \code|NEXT(|$s$\code|,|$n$\code|)|
+is the $n$-th successor of the value $s$, or its predecessor for a
+negative $n$ (\std{6.3.2}). With the types of Section~\ref{sec-status}:
+
+\begin{lstlisting}
+FIRST(PHASE)          "V(TAXI)"         LAST(DOOR)    "V(LOCKED)"
+NEXT(V(CLIMB), 1)     "V(CRUISE)"       NEXT(V(CLIMB), -2)   "V(TAXI)"
+\end{lstlisting}
+
+\code|NEXT| has two arguments, also for the immediate successor. It
+requires a type with the default representation, so \code|NEXT| on a
+\code|DOOR| value is illegal, and the result must exist: \code|NEXT| of
+the last value is an error. An enumerator that belongs to several types
+must be qualified with a conversion, as in
+\code|NEXT(SMALLMODE(V(IDLE)), 1)| with the types of
+Section~\ref{sec-conv-implicit}.
+
+\begin{pitfall}
+The obvious loop over all values,
+\code|FOR J : FIRST(PHASE) THEN NEXT(J, 1) WHILE J <= LAST(PHASE);|, is
+wrong. After the last pass it computes \code|NEXT(V(LANDING), 1)| before
+it tests the condition, and the consequences are implementation-dependent
+(\std{4.2}). The loop must stop before it steps, as the program in the
+next section does with \code|EXIT|.
+\end{pitfall}
+
+\code|NEXT| applied to a pointer advances it by a number of words, and
+\code|LOC| yields the address of a variable, label or subroutine: a
+typed pointer in the cases that \std{6.3.1} lists, which are variables
+declared with a type name and dereferences, and an untyped pointer
+otherwise. \code|LOC| cannot be applied to a
+built-in function. Chapter~8 describes both functions with pointers.
+
+\section{A complete program}\label{sec-conv-program}
+
+The following program evaluates the attitude errors of the three axes of
+an aircraft, measured in units of $1/8$ degree. It converts them to
+degrees, records their signs, finds the largest, sets an alarm bit for
+every axis beyond a limit, and builds a report word and a message:
+
+\example{ch06/attitude}
+
+The tables are indexed by the enumeration \code|AXIS|: the dimension
+\code|(V(YAW))| runs from the first enumerator to \code|V(YAW)|
+(\std{2.1.2.1}). The loop variable \code|X| has the type of
+\code|LBOUND(OFFSET, 0)|, which is \code|AXIS|, and the loop tests
+\code|UBOUND| before \code|NEXT| would step past the last value.
+
+The conversion \code|(* A 7,3 *)(OFFSET(X))| turns an integer into a
+fixed-point value, and the division by 8 keeps scale and fraction
+(\std{5.1.3}); the results are exact. The length of \code|ALARM| is
+\code|NENT(OFFSET)|, a value known at compile time, and a pseudo-variable
+of length \code|BITSIZE(ALARM)| places it at the left of \code|REPORT|.
+Finally, the five characters \code|'ROLL '| of \code|NAME(WORST)| go into
+a four-character substring of \code|MESSAGE|, which keeps \code|'ROLL'|.
+No step depends on a representation, a character code or a rounding at a
+tie, so every value is determined by the standard.

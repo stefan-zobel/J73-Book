@@ -1,0 +1,394 @@
+\chapter{Quick reference}\label{app-quickref}
+
+This appendix collects in tables what a programmer looks up most often:
+the implementation parameters, the built-in functions, the operators and
+the forms of the types. The tables state the rules of MIL-STD-1589C in
+short form; the section given with each table decides the details. The
+reserved words are listed in Section~\ref{sec-reserved}.
+
+\section{Implementation parameters}\label{sec-qr-params}
+
+The implementation parameters (\std{1.4}) are constants that describe the
+target machine. Their values are fixed by each implementation and are
+not given here. Most parameters are integers, whose type is that of an
+integer literal with the same value. The exceptions are \code|MAXFLOAT|,
+\code|MINFLOAT|, \code|FLOATRELPRECISION| and \code|FLOATUNDERFLOW|,
+which have the floating-point type of the precision $p$ given as
+argument, and \code|MAXFIXED| and \code|MINFIXED|, which have the
+fixed-point type \code|A |$s$\code|,|$f$. All of
+them are known at compile time (\std{5.0}) and can be used in the sizes
+of types. A program may declare a name of its own with the same spelling,
+which then hides the parameter (\std{1.3.2}).
+
+\begin{longtable}{L{0.36\textwidth}L{0.56\textwidth}}
+\toprule
+Parameter & Meaning \\
+\midrule
+\endhead
+\multicolumn{2}{l}{\emph{Storage units}} \\*
+\code|BITSINBYTE| & bits in a byte, the unit that holds one character \\
+\code|BITSINWORD| & bits in a word, the unit in which storage is allocated \\
+\code|LOCSINWORD| & address units (locations) in a word \\
+\code|BYTESINWORD| & complete bytes in a word \\
+\code|BYTEPOS(|$n$\code|)| & for $n$ from 0 to \code|BYTESINWORD|$-1$:
+  a permitted starting bit for a character field that crosses a word
+  boundary in a specified table; increases with $n$ \\
+\code|BITSINPOINTER| & bits in a pointer value \\
+\midrule
+\multicolumn{2}{l}{\emph{Defaults and representation}} \\*
+\code|INTPRECISION| & size of \code|S| and \code|U| when no size is given \\
+\code|FLOATPRECISION| & precision of \code|F| when no precision is given \\
+\code|FIXEDPRECISION| & precision (scale plus fraction) of \code|A| when
+  no fraction is given; the fraction is then \code|FIXEDPRECISION| minus
+  the scale \\
+\code|FLOATRADIX| & radix of the floating-point representation \\
+\midrule
+\multicolumn{2}{l}{\emph{What the implementation actually uses}} \\*
+\code|IMPLINTSIZE(|$n$\code|)| & bits, without sign, of an unpacked
+  integer variable of size $n$ \\
+\code|IMPLFLOATPRECISION(|$p$\code|)| & mantissa bits, without sign, of a
+  floating-point value of precision $p$ \\
+\code|IMPLFIXEDPRECISION(|$s$\code|,|$f$\code|)| & bits, without sign, of
+  an unpacked fixed-point variable of type \code|A |$s$\code|,|$f$; also
+  the accuracy of fixed-point results \\
+\midrule
+\multicolumn{2}{l}{\emph{Limits}} \\*
+\code|MAXINTSIZE| & largest size of \code|S| and \code|U| \\
+\code|MAXFLOATPRECISION| & largest precision of \code|F| \\
+\code|MAXFIXEDPRECISION| & largest scale plus fraction of \code|A| \\
+\code|MAXBITS| & largest length of \code|B|; also the largest
+  \code|BITSIZE| of a table entry, so an entry has at most
+  \code|MAXBITS/BITSINWORD| words \\
+\code|MAXBYTES| & largest length of \code|C|; at most
+  \code|MAXBITS/BITSINBYTE| \\
+\code|MAXTABLESIZE| & largest number of words a table may occupy \\
+\code|MAXSTOP|, \code|MINSTOP| & range of the value in \code|STOP| \\
+\code|MAXSIGDIGITS| & significant digits of a real literal that count;
+  further digits are taken as zeros \\
+\midrule
+\multicolumn{2}{l}{\emph{Ranges of values}} \\*
+\code|MAXINT(|$n$\code|)| & largest integer in $n+1$ bits with sign,
+  that is $2^n-1$ \\
+\code|MININT(|$n$\code|)| & smallest integer in $n+1$ bits with sign,
+  in the machine's representation of negative numbers \\
+\code|MAXFLOAT(|$p$\code|)| & largest floating-point value that uses only
+  the first $p$ mantissa bits \\
+\code|MINFLOAT(|$p$\code|)| & smallest (most negative) floating-point
+  value in exactly $p$ mantissa bits \\
+\code|FLOATRELPRECISION(|$p$\code|)| & distance from 1.0 to the next
+  larger value that uses the first $p$ mantissa bits (machine epsilon) \\
+\code|FLOATUNDERFLOW(|$p$\code|)| & smallest positive value in exactly
+  $p$ mantissa bits whose negative is also representable \\
+\code|MAXFIXED(|$s$\code|,|$f$\code|)| & largest fixed-point value in
+  $s+f+1$ bits with sign \\
+\code|MINFIXED(|$s$\code|,|$f$\code|)| & smallest fixed-point value in
+  $s+f+1$ bits with sign, in the machine's representation of negative
+  numbers \\
+\midrule
+\multicolumn{2}{l}{\emph{Sizes derived from requirements}} \\*
+\code|MINSIZE(|$v$\code|)| & smallest size $n$ with
+  \code|MININT(|$n$\code|)| $\le v \le$ \code|MAXINT(|$n$\code|)| \\
+\code|MINSCALE(|$x$\code|)| & smallest scale $s$ with $2^s > x$; $x > 0$ \\
+\code|MINFRACTION(|$x$\code|)| & smallest fraction $f$ with
+  $2^{-f} \le x$; $x > 0$ \\
+\code|MINRELPRECISION(|$x$\code|)| & smallest precision $p$ with
+  \code|FLOATRELPRECISION(|$p$\code|)| $\le x$; $x$ must not be smaller than
+  \code|FLOATRELPRECISION(MAXFLOATPRECISION)| \\
+\bottomrule
+\end{longtable}
+
+The arguments of \code|MAXFLOAT|, \code|MINFLOAT| and
+\code|FLOATRELPRECISION| must lie between 1 and \code|MAXFLOATPRECISION|.
+There is no \code|FIXEDRADIX|: fixed-point values always have radix 2.
+
+\section{Built-in functions}\label{sec-qr-functions}
+
+The built-in functions (\std{6.3}) have reserved names. The last column
+says when a call is a constant expression (\std{5.0}). \code|BIT|,
+\code|BYTE| and the conversion \code|REP| can also be the target of an
+assignment (\std{6.1}); \code|REP|, a conversion rather than a function,
+gives the raw bits of a variable (\std{7.0}).
+
+\begin{longtable}{L{0.24\textwidth}L{0.24\textwidth}L{0.24\textwidth}L{0.16\textwidth}}
+\toprule
+Call & Arguments & Result & Constant \\
+\midrule
+\endhead
+\code|LOC(|$v$\code|)| & variable, table, entry, block, label or
+  subroutine & its address: a typed pointer for most objects declared
+  with a type name and for dereferences, otherwise \code|P| & never \\
+\code|NEXT(|$x$\code|,|$n$\code|)| & pointer and integer & pointer moved
+  by $n$ words (\code|LOCSINWORD| units each); same type & if the
+  arguments are \\
+\code|NEXT(|$x$\code|,|$n$\code|)| & enumeration with default
+  representation, integer & the $n$th successor (predecessor if $n<0$);
+  same type & if the arguments are \\
+\code|BIT(|$b$\code|,|$i$\code|,|$n$\code|)| & bit string, start, length
+  & the $n$ bits from bit $i$ (from 0, left), right-justified in a bit
+  string of the length of $b$ & if the arguments are \\
+\code|BYTE(|$c$\code|,|$i$\code|,|$n$\code|)| & character string, start,
+  length & the $n$ characters from character $i$ (from 0), left-justified
+  in a string of the length of $c$ & if the arguments are \\
+\code|SHIFTL(|$b$\code|,|$n$\code|)|, \code|SHIFTR(|$b$\code|,|$n$\code|)|
+  & bit string, count from 0 to \code|MAXBITS| & logical shift, zeros
+  shifted in; type of $b$ & if the arguments are \\
+\code|ABS(|$x$\code|)| & numeric & $-x$ if $x<0$, else $+x$ & if the
+  argument is \\
+\code|SGN(|$x$\code|)| & numeric & $-1$, 0 or $+1$; type \code|S 1| & if
+  the argument is \\
+\code|BITSIZE(|$x$\code|)|, \code|BYTESIZE(|$x$\code|)|,
+  \code|WORDSIZE(|$x$\code|)| & expression, block name or type name &
+  logical size in bits, bytes or words; type \code|S MAXINTSIZE| & for
+  type names and sizes known at compile time; not for blocks \\
+\code|LBOUND(|$t$\code|,|$d$\code|)|, \code|UBOUND(|$t$\code|,|$d$\code|)|
+  & table or table type, dimension number from 0 & lower or upper bound;
+  type of the dimension & \code|LBOUND| always; \code|UBOUND| unless
+  \code|*| dimensions \\
+\code|NWDSEN(|$t$\code|)| & table or table type & words per entry; type
+  \code|S| of default size & if the declaration is complete \\
+\code|NENT(|$t$\code|)| & table or table type & number of entries; type
+  \code|S IMPLINTSIZE(|\allowbreak\code|MINSIZE(|$n$\code|))| & unless \code|*|
+  dimensions \\
+\code|FIRST(|$x$\code|)|, \code|LAST(|$x$\code|)| & enumeration value or
+  type & smallest or largest enumerator; that type & always \\
+\bottomrule
+\end{longtable}
+
+\code|BITSIZE| is the \emph{logical} size (\std{6.3.8}): $n$ for
+\code|B |$n$ and \code|U |$n$, $n+1$ for \code|S |$n$, $s+f+1$ for
+\code|A |$s$\code|,|$f$, $n$ times \code|BITSINBYTE| for \code|C |$n$,
+\code|BITSINPOINTER| for a pointer, the minimum size of the representation
+(one more if it is signed) for an enumeration, and the storage actually
+occupied for a floating-point value. For a table that is not tight, it
+is the number of bits from the first bit of its first word to the last
+bit of its last word;
+for a block, its words times \code|BITSINWORD|. For a table with
+\code|*| dimensions, \code|NENT| has the type
+\code|S IMPLINTSIZE(MINSIZE(MAXTABLESIZE))|, and the bounds functions
+return 0 and the number of elements less one.
+
+\section{Operators and precedence}\label{sec-qr-operators}
+
+The precedence of the operators follows from the syntax of the
+expressions (\std{5.0}--\std{5.2}) and is summarized in \std{8.2.3}. A
+higher level binds more tightly.
+
+\begin{longtable}{cL{0.2\textwidth}L{0.2\textwidth}L{0.42\textwidth}}
+\toprule
+Level & Operators & Operands & Notes \\
+\midrule
+\endhead
+6 & \code|@|, subscripts, function calls & & dereference
+  (Chapter~8), table indexing \\
+5 & \code|**| & integer, floating & \code|AA**BB**CC| is
+  \code|(AA**BB)**CC|; integer power 0 gives 1, a negative power gives
+  \code|1/(AA**ABS(BB))|; a floating power needs a base that is not
+  negative; an integer cannot be raised to a floating power; not for
+  fixed point \\
+4 & \code|*|, \code|/| & integer, floating, fixed & integer \code|/|
+  truncates toward zero; fixed-point types follow the rules below \\
+4 & \code|MOD| & integer & \code|AA MOD BB| is \code|AA - (AA/BB)*BB| \\
+3 & \code|+|, \code|-| & integer, floating, fixed & a prefix sign
+  applies to a whole term: \code|-AA*BB| is \code|-(AA*BB)|, and
+  \code|-2**2| is $-4$; a sign cannot follow an arithmetic operator, so
+  \code|AA*(-BB)| needs the parentheses \\
+2 & \code|=|, \code|<>|, \code|<|, \code|>|, \code|<=|, \code|>=| & all
+  scalar kinds & bit strings only \code|=| and \code|<>|; the shorter bit
+  or character string is converted to the longer; enumerations by their
+  representation, characters by the collating sequence, pointers in a
+  machine-dependent way; the result is a \code|B 1|; comparisons cannot
+  be chained \\
+1 & \code|NOT|, \code|AND|, \code|OR|, \code|XOR|, \code|EQV| & bit
+  strings & \code|NOT| takes a single operand; different operators of this
+  level need parentheses: \code|(AA AND BB) OR CC|; on one-bit operands the
+  right operand is not evaluated if the left decides the result \\
+0 & \code|=| (assignment) & & a statement, not an operator in
+  an expression \\
+\bottomrule
+\end{longtable}
+
+Within a level, operations are combined from left to right if the
+directive \code|!LEFTRIGHT| is in effect. By default \code|!REARRANGE| is
+in effect, and the compiler may rearrange the operations of a level,
+within the limits set by parentheses and precedence (\std{8.2.3},
+\std{9.9}).
+
+\subsection*{Result types}
+
+For integers, the result of an operator with two operands has type
+\code|S |$n-1$, where $n$ is the number of bits the implementation uses
+for a signed variable of the larger of the two operand sizes; a prefix
+sign does the same with the size of its operand (\std{5.1.1}). For
+floating point, the result has the precision of the more precise operand
+(\std{5.1.2}). For fixed point (\std{5.1.3}), with $s_i$, $f_i$ and
+$p_i = s_i + f_i$ for the operands:
+\begin{center}
+\begin{tabular}{L{0.32\textwidth}L{0.58\textwidth}}
+\toprule
+Operation & Result type \\
+\midrule
+$x_1 \pm x_2$ & scales must be equal; scale $s_1$, fraction
+  $\max(f_1,f_2)$, precision $\max(p_1,p_2)$ \\
+fixed $\times$ integer & the type of the fixed-point operand \\
+fixed $\times$ fixed & scale $s_1+s_2$, fraction $f_1+f_2$, precision
+  $p_1+p_2$; must be converted explicitly if the precision exceeds
+  \code|MAXFIXEDPRECISION| or the scale lies outside $-127$ to 127 \\
+fixed $/$ integer & the type of the fixed-point operand; truncated toward
+  zero \\
+fixed $/$ fixed, integer $/$ fixed & exact; must be converted
+  explicitly, as in \code|(* A 7,8 *)(XX / YY)| \\
+prefix sign & the type of the operand \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Types}\label{sec-qr-types}
+
+The scalar types and their type parameters (\std{2.1.1}). The rounding
+mode $r$ is \code|R| (round), \code|T| (truncate toward minus infinity)
+or \code|Z| (truncate toward zero); without it, the truncation is
+implementation-dependent. The mode does not count for type equivalence.
+
+\begin{longtable}{L{0.15\textwidth}L{0.19\textwidth}L{0.24\textwidth}L{0.28\textwidth}}
+\toprule
+Kind & Form & Default & Limits \\
+\midrule
+\endhead
+signed integer & \code|S| $[$\code|,|$r]$ $[n]$ & $n =$
+  \code|INTPRECISION| & $1 \le n \le$ \code|MAXINTSIZE| \\
+unsigned integer & \code|U| $[$\code|,|$r]$ $[n]$ & $n =$
+  \code|INTPRECISION| & $1 \le n \le$ \code|MAXINTSIZE| \\
+floating point & \code|F| $[$\code|,|$r]$ $[p]$ & $p =$
+  \code|FLOATPRECISION| & $1 \le p \le$ \code|MAXFLOATPRECISION| \\
+fixed point & \code|A| $[$\code|,|$r]$ $s$ $[$\code|,|$f]$ & $f =$
+  \code|FIXEDPRECISION|$-s$ & $-127 \le s \le 127$;
+  $1 \le s+f \le$ \code|MAXFIXEDPRECISION| \\
+bit string & \code|B| $[n]$ & $n = 1$ & $1 \le n \le$ \code|MAXBITS| \\
+character string & \code|C| $[n]$ & $n = 1$ & $1 \le n \le$
+  \code|MAXBYTES| \\
+enumeration & \code|STATUS| $[n]$ \code|(|\emph{list}\code|)| & $n =$
+  the minimum for the representations & $n$ at least that minimum and at
+  most \code|MAXINTSIZE|; representations from
+  \code|MININT(BITSINWORD-1)| to \code|MAXINT(BITSINWORD-1)| \\
+pointer & \code|P| $[$\emph{type name}$]$ & untyped & \\
+\bottomrule
+\end{longtable}
+
+The values of each type (\std{2.1.1.1}--\std{2.1.1.7}):
+\code|S |$n$ from \code|MININT(|$n$\code|)| to \code|MAXINT(|$n$\code|)|;
+\code|U |$n$ from 0 to \code|MAXINT(|$n$\code|)|; \code|F |$p$ from
+\code|MINFLOAT(|$p$\code|)| to \code|-FLOATUNDERFLOW(|$p$\code|)|, zero,
+and \code|FLOATUNDERFLOW(|$p$\code|)| to \code|MAXFLOAT(|$p$\code|)|;
+\code|A |$s$\code|,|$f$ from \code|MINFIXED(|$s$\code|,|$f$\code|)| to
+\code|MAXFIXED(|$s$\code|,|$f$\code|)|; an enumeration has its
+enumerators, numbered from 0 unless a number is written before an
+enumerator; a pointer holds an address or \code|NULL|.
+
+\subsection*{Equivalence and implicit conversion}
+
+Type names are abbreviations: two types are the same if their
+definitions are equivalent (\std{7.0}), with the exception of typed
+pointers.
+
+\begin{longtable}{L{0.16\textwidth}L{0.36\textwidth}L{0.38\textwidth}}
+\toprule
+Kind & Equivalent if & Implicitly converted to \\
+\midrule
+\endhead
+integer & both \code|S| or both \code|U|, equal sizes & any integer
+  type; illegal if the value does not fit \\
+floating & equal precisions & equal or greater precision \\
+fixed & equal scales and equal fractions & scale and fraction both at
+  least as large \\
+bit & equal lengths & any length; zeros added or bits dropped on the left;
+  not to a condition \\
+character & equal lengths & any length; blanks added or characters
+  dropped on the right \\
+enumeration & both default or both specified representations, same
+  enumerators, same representations, same size & a
+  type that differs only in its size \\
+pointer & both untyped, or both typed with the same type declaration &
+  typed to untyped \\
+table & same structure, dimensions, items and layout (see below) & no
+  implicit conversion \\
+\bottomrule
+\end{longtable}
+
+A real literal takes the type of its context: the variable it
+initializes or is assigned to, the other operand, the parameter, the loop
+variable, or the type of an explicit conversion; otherwise it is a
+floating-point value of default precision (\std{8.3.1}). It is never
+converted to an integer implicitly.
+
+\subsection*{Explicit conversions}
+
+A conversion is written as \code|(*| \emph{type} \code|*)(|\emph{x}\code|)|,
+or with a type name or a single letter alone in place of
+\code|(*|\,\ldots\,\code|*)| (\std{7.0}). Omitted type parameters take
+their defaults.
+
+\begin{longtable}{L{0.16\textwidth}L{0.34\textwidth}L{0.40\textwidth}}
+\toprule
+To & Forms & From \\
+\midrule
+\endhead
+bit & \code|(* B |$n$\code| *)|, type name, \code|B|, \code|REP| & any
+  object except a block; \code|B |$n$ takes the rightmost $n$ bits;
+  \code|REP|, only for variables, gives all bits the object occupies \\
+integer & \code|(* S... *)|, \code|(* U... *)|, type name, \code|S|,
+  \code|U| & real literals, bit, integer, fixed, floating, pointer \\
+floating & \code|(* F... *)|, type name, \code|F| & real literals, bit,
+  integer, fixed, floating \\
+fixed & \code|(* A... *)|, type name & real literals, bit, integer, fixed,
+  floating \\
+character & \code|(* C |$n$\code| *)|, type name, \code|C| & bit,
+  character \\
+enumeration & \code|(*| \emph{type name} \code|*)|, type name & bit;
+  an enumeration of the same type or of one that differs only in its
+  size \\
+pointer & \code|(* P... *)|, type name, \code|P| & bit, integer, pointer \\
+table & \code|(*| \emph{type name} \code|*)|, type name & bit, table of
+  that type \\
+\bottomrule
+\end{longtable}
+
+A bit string converted to another kind must have the \code|BITSIZE| of
+the target type (for integers: at most that size). A conversion whose
+result is not a value of the target type is illegal.
+
+\subsection*{Tables}
+
+The parts of a table declaration (\std{2.1.2}):
+
+\begin{longtable}{L{0.24\textwidth}L{0.66\textwidth}}
+\toprule
+Part & Rules \\
+\midrule
+\endhead
+dimension list & up to seven dimensions \code|(|\emph{lower}\code|:|\emph{upper}\code|, ...)|;
+  bounds are integers or enumerators of a type with default
+  representation; the lower bound defaults to 0 or to the first
+  enumerator; \code|*| only for table parameters \\
+structure & \code|PARALLEL| (struct of arrays) or \code|T| $[$\emph{bits
+  per entry}$]$ (several entries per word); default serial; only for
+  dimensioned tables \\
+ordinary entry & items in an order the compiler chooses (unless
+  \code|!ORDER|); packing \code|N| (none), \code|M| (medium, defined by
+  the implementation) or \code|D| (dense); default \code|D| for tight
+  tables, \code|N| otherwise \\
+specified entry & \code|W |$n$ ($n$ words per entry; $n$ omitted in
+  tight tables) or \code|V| (variable length, one word per index); each
+  item has
+  \code|POS(|\emph{bit}\code|,|\emph{word}\code|)|, counted from 0, bits
+  from the left; \emph{bit} \code|*| places the item as outside a table \\
+type declaration & \code|TYPE |\emph{name}\code| TABLE ...|; may add the
+  items of another table type with \code|LIKE| \\
+\bottomrule
+\end{longtable}
+
+Two tables have equivalent types if both are ordinary or both specified,
+with the same structure, the same number of dimensions and of elements
+in each, the same number of items in the same order with equivalent
+types, the same packing (ordinary tables) or the same words per entry and
+positions (specified tables), and \code|!ORDER| in both or in neither;
+the names of the items and the bounds may differ (\std{7.0}).

@@ -1,0 +1,63 @@
+START PROGRAM SURVEY;
+BEGIN
+  TYPE SENSOR STATUS (V(PITOT), V(BARO), V(VANE), V(PROBE));
+
+  "eight readings in the order they arrived"
+  TABLE LOG(1:8) = V(PITOT),  120, TRUE,
+                   V(BARO),   998, TRUE,
+                   V(VANE),    -4, FALSE,
+                   V(PITOT),  124, TRUE,
+                   V(PROBE),   15, TRUE,
+                   V(BARO),  1002, TRUE,
+                   V(VANE),     7, TRUE,
+                   V(PITOT),    0, FALSE;
+    BEGIN
+    ITEM SOURCE SENSOR;
+    ITEM READING S 15;
+    ITEM VALID B;
+    END
+
+  "a copy of the log, and the best reading: same structure as LOG"
+  TABLE SAVED(1:8);
+    BEGIN
+    ITEM SAVED'SOURCE SENSOR;
+    ITEM SAVED'READING S 15;
+    ITEM SAVED'VALID B;
+    END
+  TABLE BEST;
+    BEGIN
+    ITEM BEST'SOURCE SENSOR;
+    ITEM BEST'READING S 15;
+    ITEM BEST'VALID B;
+    END
+
+  "one entry per sensor, indexed by the enumeration"
+  TABLE TOTAL(V(PROBE)) S 15 = 4(0);
+  TABLE COUNT(V(PROBE)) U 8 = 4(0);
+
+  "one bit per reading"
+  TABLE REJECTED(1:8) T B = 8(FALSE);
+
+  ITEM NVALID U 8 = 0;
+  ITEM ENTRIES U 8;
+
+  SAVED = LOG;
+  BEST = LOG(1);
+  ENTRIES = NENT(LOG);
+  FOR I : LBOUND(LOG, 0) BY 1 WHILE I <= UBOUND(LOG, 0);
+    IF VALID(I);
+      BEGIN
+      TOTAL(SOURCE(I)) = TOTAL(SOURCE(I)) + READING(I);
+      COUNT(SOURCE(I)) = COUNT(SOURCE(I)) + 1;
+      NVALID = NVALID + 1;
+      IF READING(I) > BEST'READING;
+        BEST = LOG(I);
+      END
+    ELSE
+      REJECTED(I) = TRUE;
+
+  "a correction: LOG changes, SAVED does not"
+  READING(3) = 0;
+  VALID(3) = TRUE;
+END
+TERM

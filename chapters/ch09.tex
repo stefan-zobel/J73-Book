@@ -1,0 +1,457 @@
+\chapter{Statements}\label{ch-stmt}
+
+The statements of J73 are those of any structured language of its time:
+assignment, \code|IF|, \code|CASE|, two forms of loop, procedure calls,
+and statements that leave a loop, a subroutine or the program. Their
+semantics are defined with care, and a few of the definitions differ from
+what a programmer of C or Java expects: an assignment can have several
+targets, evaluated in a fixed order; a \code|CASE| alternative does not
+fall through unless it says so; and a single-letter loop variable of a
+\code|FOR| loop takes its type from its initial value. This chapter goes through
+the statements in the order of the standard (\std{4.0}).
+
+\section{Statements, blocks and labels}\label{sec-stmt-basic}
+
+Each statement of this chapter is, in the terms of the standard, a
+\term{simple statement}, even an \code|IF| or a loop with a long body. A
+\term{compound statement} groups a sequence of statements into one, with
+\code|BEGIN| and \code|END| (\std{4.0}). It is used wherever the syntax
+allows only one statement, as after \code|IF| or in a loop. Unlike a
+block in C or Java, a compound statement cannot contain declarations, and
+it is not a scope (\std{1.3.2}); declarations stand at the beginning of a
+module, of the program body and of a subroutine body (Chapter~4).
+
+The \term{null statement} does nothing. It is written as a single
+semicolon or as \code|BEGIN END| (\std{4.0}). It is useful where the
+syntax requires a statement but nothing is to be done, for example in an
+alternative of a \code|CASE| statement.
+
+\subsection*{Labels}
+
+A statement can be preceded by one or more \term{labels} (\st{statement
+names}), each a name followed by a colon:
+\begin{lstlisting}
+RETRY: COUNT = COUNT + 1;
+RESTART: AGAIN: COUNT = 0;         "two labels for one statement"
+\end{lstlisting}
+A label is declared by its use (\std{2.3}), it can be used before it
+appears (\std{2.0}), and it must differ from every other name in its
+scope, even from labels in parts of the program that conditional
+compilation removes (\std{4.3}). Since compound statements are not scopes,
+the labels inside them, and inside the branches of \code|IF| and
+\code|CASE| statements, belong to the enclosing scope (\std{1.3.2},
+\std{4.3}, \std{4.4}). A label can also stand directly before the \code|END| of a
+compound statement; it then labels an invisible null statement at the
+end (\std{4.0}). Section~\ref{sec-stmt-jumps} shows what this is good
+for.
+
+\section{Assignment}\label{sec-stmt-assign}
+
+An assignment has a list of one or more variables, an equals sign and an
+expression (\std{4.1}). With several variables, every one of them is
+assigned the value of the expression. The order is defined exactly: first
+the expression is evaluated, then the leftmost variable is evaluated---its
+subscripts computed, its pointers followed---and assigned, then the next
+variable to the right, and so on. The order matters when a variable on
+the left depends on another one:
+
+\example{ch09/assign}
+
+In the second assignment, \code|INDEX| is assigned 3 before
+\code|SLOT(INDEX)| is evaluated, so \code|SLOT(3)| receives the value. In
+the third, \code|SLOT(INDEX)| is evaluated while \code|INDEX| is still 3,
+and \code|INDEX| is changed only afterwards. \code|SLOT(5)| keeps its
+initial value.
+
+The value is converted to the type of each variable separately, where the
+rules of Chapter~3 allow it, and a numeric value is rounded or truncated
+according to the rounding mode of each variable (\std{4.1}). All
+variables of one assignment must belong to the same kind of type: an
+integer and a Boolean cannot be assigned together. A formal input
+parameter of a subroutine cannot be assigned at all.
+
+\begin{pitfall}
+J73 uses \code|=| both for assignment and for comparison, and the
+position decides which is meant. In an assignment, the first \code|=|
+after the variables assigns, and every further \code|=| belongs to the
+expression and compares. \code|AA = BB = 0;| is therefore not a chained
+assignment as in C. It assigns to \code|AA| the result of the comparison
+\code|BB = 0|, a \code|B 1| (\std{4.1}, \std{5.2.1}). If \code|AA| is an
+integer, the compiler rejects it, since a Boolean is not converted to an
+integer. If \code|AA| is a bit string of any length, it compiles, because
+bit strings are converted to any length (\std{7.0}). Several targets are
+written with commas: \code|AA, BB = 0;|.
+\end{pitfall}
+
+\section{IF}\label{sec-stmt-if}
+
+An \code|IF| statement consists of \code|IF|, a condition, a
+\emph{semicolon}, a statement, and optionally \code|ELSE| and a second
+statement (\std{4.3}):
+\begin{lstlisting}
+IF ALTITUDE > CEILING;
+  BEGIN
+  WARNINGS = WARNINGS + 1;
+  CLIMBING = FALSE;
+  END
+ELSE
+  CLIMBING = TRUE;
+\end{lstlisting}
+The semicolon after the condition takes the place of C's parentheses or
+Pascal's \code|THEN|. Each branch is a single statement, a compound
+statement if it has several. The condition must be a \code|B 1|, a
+Boolean: a longer bit string is not cut down to one bit here
+(\std{4.3}), so \code|IF FLAGS;| with an 8-bit \code|FLAGS| is an error.
+Since an \code|IF| has no assignment, a single \code|=| in the condition
+compares.
+
+Chains of tests need no special keyword: the statement after
+\code|ELSE| can be another \code|IF|, as in
+\code|ELSE IF SPEED < 400;|.
+
+\subsection*{The dangling else}
+
+When \code|IF| statements are nested, an \code|ELSE| belongs to the
+innermost \code|IF| that has none yet (\std{4.3}), as in C:
+\begin{lstlisting}
+IF AA > 0;
+  IF BB > 0;
+    RESULT = 1;
+ELSE                     "belongs to IF BB > 0, despite the indentation"
+  RESULT = 2;
+\end{lstlisting}
+To attach the \code|ELSE| to the outer \code|IF|, the inner one is
+enclosed in \code|BEGIN| and \code|END|.
+
+\subsection*{Short-circuit conditions}
+
+If both operands of \code|AND| or \code|OR| are one bit long and the left
+operand decides the result, the right operand is not evaluated
+(\std{5.2}). Conditions can therefore guard each other, as with
+\code|&&| in C:
+\begin{lstlisting}
+IF COUNT <> 0 AND TOTAL / COUNT > LIMIT;
+  ALARM = TRUE;
+\end{lstlisting}
+An operand that is not evaluated need not satisfy the rule against
+division by zero, the standard adds. \code|AND| and \code|OR| cannot be
+mixed without parentheses, as in \code|(AA AND BB) OR CC| (\std{5.2}).
+
+\subsection*{Conditions known to the compiler}
+
+If the condition is a constant expression, conditional compilation
+occurs (\std{4.3}): no code is generated for a branch that the value
+excludes, if the branch contains no labels (\std{1.3.1}). A branch with
+labels might still be reached by a \code|GOTO|; an implementation may
+omit it too if its own analysis shows that it cannot be reached.
+This is comparable to \code|if constexpr| in C++, and it is checked: the
+omitted branch must still be correct J73.
+\begin{lstlisting}
+CONSTANT ITEM TESTING B = FALSE;
+...
+IF TESTING;
+  SELFTEST;              "no code is generated for this call"
+\end{lstlisting}
+
+\section{CASE}\label{sec-stmt-case}
+
+A \code|CASE| statement selects one of several alternatives by the value
+of an expression, the \term{selector} (\std{4.4}). The selector can be
+an integer, a bit string, a character string or an enumeration. Each
+alternative begins with a list of values in parentheses and a colon; for
+integer and enumeration selectors, a value can be a range
+\emph{low}\code|:|\emph{high}:
+\begin{lstlisting}
+CASE CHANNEL;
+  BEGIN
+  (0):        SOURCE = V(GROUND);
+  (1:4, 9):   SOURCE = V(RADIO);
+  (5:8):      SOURCE = V(LINK);
+  (DEFAULT):  SOURCE = V(UNKNOWN);
+  END
+\end{lstlisting}
+The alternatives are enclosed in \code|BEGIN| and \code|END|. The values
+in the lists must be constant expressions of the selector's type or
+implicitly convertible to it, no value may belong to two alternatives,
+and the lower bound of a range must not exceed the upper (\std{4.4}).
+The values are converted to the selector's type before they are compared,
+so if the selector is a \code|C 4|, the alternative \code|('GO'):| is
+selected by \code|'GO  '|, padded with blanks (Chapter~3). Ranges are allowed for an enumeration only if it has the default
+representation (\std{4.4}), with the values numbered from 0
+(\std{2.1.1.6}). A status constant in a list that belongs to several
+enumeration types takes the type of the selector (\std{7.0}).
+
+\subsection*{DEFAULT}
+
+The alternative \code|(DEFAULT):| is executed if the value of the
+selector appears in no list. There may be at most one, and it need not
+come last. If there is none, the selector's value must appear in one of
+the lists (\std{4.4}).
+
+\begin{pitfall}
+A \code|CASE| without \code|DEFAULT| whose selector has a value that no
+list covers is an illegal program, and the standard does not say what
+happens when it runs. Where a value is meant to do nothing, it should be
+listed with a null statement, as in \code|(V(IDLE)): ;|, or covered by
+\code|(DEFAULT): ;|.
+\end{pitfall}
+
+\subsection*{FALLTHRU}
+
+After the selected alternative, the \code|CASE| statement is finished.
+There is no \code|break| to forget: J73 falls through only when the
+alternative ends with \code|FALLTHRU|, and then the statement of the next
+alternative in the text is executed as well, regardless of its values,
+and so on until an alternative without \code|FALLTHRU| or the end of the
+\code|CASE| (\std{4.4}). \code|FALLTHRU| follows the statement of the
+alternative and has no semicolon of its own. If the enumeration type of
+\code|MODE| has exactly the three values listed, the following
+\code|CASE| needs no \code|DEFAULT|:
+\begin{lstlisting}
+CASE MODE;
+  BEGIN
+  (V(RESET)):  COUNT = 0;
+               FALLTHRU
+  (V(START)):  RUNNING = TRUE;
+  (V(STOP)):   RUNNING = FALSE;
+  END
+\end{lstlisting}
+With \code|V(RESET)|, both \code|COUNT = 0;| and \code|RUNNING = TRUE;|
+are executed.
+
+If the selector is a constant expression, conditional compilation
+removes the alternatives that cannot be reached, either directly or by
+falling through (\std{4.4}), subject to the rule about labels in
+\std{1.3.1}. The labels in the alternatives belong to the scope
+of the \code|CASE| statement, so a \code|GOTO| can jump into an
+alternative from outside; the standard notes this explicitly
+(\std{4.4}). It is rarely a good idea.
+
+\section{Loops}\label{sec-stmt-loops}
+
+J73 has two forms of loop, both introduced by a clause that ends with a
+semicolon and followed by one statement, the \term{body} (\st{controlled
+statement}).
+
+\subsection*{WHILE loops}
+
+\code|WHILE| \emph{condition}\code|;| \emph{statement} executes the
+statement as long as the condition is true. The condition is evaluated
+before each iteration, so the body may not be executed at all
+(\std{4.2}). As in \code|IF|, it must be a \code|B 1|.
+
+\subsection*{FOR loops}
+
+A \code|FOR| loop has a \term{loop variable} (\st{control item}), an
+initial value, and up to two further phrases (\std{4.2}):
+\begin{lstlisting}[style=syntax]
+FOR v : initial BY step WHILE condition ;
+FOR v : initial THEN next WHILE condition ;
+\end{lstlisting}
+\code|BY| adds a value to the loop variable after each iteration;
+\code|THEN| assigns a new value, computed by an arbitrary expression.
+Either can be omitted, and so can the \code|WHILE| phrase, which may also
+be written before the \code|BY| or \code|THEN| phrase. The standard
+defines the meaning by an algorithm:
+\begin{enumerate}
+\item The initial value is evaluated and assigned to the loop variable.
+\item If there is a \code|WHILE| phrase, its condition is evaluated. If
+  it is false, the loop is finished.
+\item The body is executed.
+\item If there is a \code|BY| or \code|THEN| phrase, its expression is
+  evaluated; the value of \code|BY| is added to the loop variable, the
+  value of \code|THEN| is assigned to it. Execution continues with
+  step~2.
+\end{enumerate}
+The condition and the step are evaluated anew in each iteration, as the
+second and third parts of a C \code|for| statement, and not once before
+the loop, as the bounds of a Fortran \code|DO| loop or of an Ada
+\code|for| loop. A loop without a \code|WHILE| phrase runs until a
+statement in its body leaves it. The following program shows a
+\code|WHILE| loop and the two kinds of steps:
+
+\example{ch09/loops}
+
+The \code|THEN| phrase makes the loop far more general than a counting
+loop. It can double a value, as here, step through the values of an
+enumeration with \code|NEXT| (Chapter~6), or follow a chain of pointers,
+as the loop \code|FOR PP : HEAD THEN LINK @ PP WHILE PP <> NULL;| in
+Chapter~8 does.
+
+\subsection*{Declared loop variables}
+
+The loop variable is either a declared item or a single letter. A
+declared item, such as \code|NN| and \code|POWER| above, keeps its
+declared type, and it can be used before and after the loop like any
+other variable. After the loop, it has the last value it received in the
+loop (\std{4.2}): \code|NN| is 0 and \code|POWER| is 1024, the values
+that made the \code|WHILE| condition false. If a statement leaves the
+loop early, the variable keeps the value it had then. The body may
+assign to a declared loop variable, but the compiler issues a warning.
+
+\subsection*{Single-letter loop variables}
+
+A single letter as loop variable declares itself (\std{4.2}). Its scope
+is the loop statement, including the \code|FOR| clause; it cannot be used
+before or after the loop, and the next loop can use the same letter
+again. A loop nested inside another must use a different letter. Within
+the loop the letter behaves like a constant: it must not be assigned or
+passed as an output parameter (\std{4.2}, \std{6.2}).
+
+Its type is the type of the initial value (\std{4.2}). This is
+convenient, and it is the source of a trap.
+
+\begin{pitfall}
+The type of a single-letter loop variable is determined by the initial
+value alone, not by the \code|WHILE| condition. In
+\code|FOR I : 1 BY 1 WHILE I <= 10;|, the initial value is the literal
+\code|1|, whose type is \code|S IMPLINTSIZE(MINSIZE(1))| (\std{8.3.1}).
+The standard guarantees for this type only that it holds the values up to
+\code|MAXINT(1)|, that is 1; whether \code|I| can hold 10, and the value 11
+that ends the loop, depends on \code|IMPLINTSIZE(1)|. The same holds for
+any expression computed from \code|I| alone, such as \code|I * I|
+(\std{5.1.1}). A program that must not depend on the implementation
+gives the initial value the type it needs:
+\code|FOR I : (* S 15 *)(1) BY 1 WHILE I <= 10;|, or it starts from a
+value whose type is large enough, such as a declared item, or it uses a
+declared loop variable.
+\end{pitfall}
+
+\subsection*{Running off the end of a type}
+
+A loop must not set its variable to a value outside the variable's type,
+and the standard gives two examples of loops that do (\std{4.2}):
+\begin{lstlisting}
+ITEM II S 15;
+FOR II : 1 BY 1 WHILE II <= MAXINT(15);
+  ...
+TYPE LETTERS STATUS (V(A), V(B), V(C), V(D));
+FOR I : FIRST(LETTERS) THEN NEXT(I, 1) WHILE I <= LAST(LETTERS);
+  ...
+\end{lstlisting}
+Both look like loops over all values of a type, and both fail at the
+end: after the last iteration, step~4 adds 1 to \code|MAXINT(15)|, or
+computes the successor of \code|V(D)|, before the condition is evaluated
+again. The standard calls the first an undefined result and the second
+invalid; in both cases the consequences are implementation-dependent. (It writes \code|STATUS 2| for the type,
+giving it a size of 2 bits; the size does not matter here.) The remedy is
+to test for the last value in the body and leave the loop before the
+step:
+\begin{lstlisting}
+FOR I : FIRST(LETTERS) THEN NEXT(I, 1);
+  BEGIN
+  ...
+  IF I = LAST(LETTERS);
+    EXIT;
+  END
+\end{lstlisting}
+
+\section{EXIT, GOTO and RETURN}\label{sec-stmt-jumps}
+
+\code|EXIT| terminates the innermost loop that contains it and continues
+after the loop (\std{4.8}). It may appear only in the body of a loop.
+Unlike \code|break| in C, it is not related to \code|CASE|: an
+\code|EXIT| in an alternative of a \code|CASE| inside a loop leaves the
+loop. To leave several nested loops at once, a program uses \code|GOTO|.
+
+\code|GOTO| \emph{label}\code|;| transfers control to the labeled
+statement (\std{4.7}). The label must be known in the scope of the
+\code|GOTO|, it must not label a statement in an enclosing subroutine or
+in another module, and it must not lie in the body of a loop unless the
+\code|GOTO| lies in the same body. A \code|GOTO| can therefore leave a
+loop but not enter one. A \code|GOTO| whose label is a formal parameter
+of the subroutine returns from the subroutine and continues at the label
+given by the caller; Chapter~10 describes these label parameters.
+
+J73 has no \code|continue| statement, but a label before the \code|END|
+of the loop body serves the purpose. \code|GOTO NEXTSAMPLE;| in the
+following fragment skips the rest of the body, and the loop continues
+with its next step:
+\begin{lstlisting}
+FOR NN : 1 BY 1 WHILE NN <= 10;
+  BEGIN
+  IF SAMPLE(NN) = 0;
+    GOTO NEXTSAMPLE;
+  ...
+  NEXTSAMPLE:
+  END
+\end{lstlisting}
+
+\code|RETURN;| ends the execution of the subroutine that contains it
+and returns to the caller (\std{4.6}). Output parameters passed by result
+or value-result are set, and in a function, the value last assigned to the
+function's name becomes the value of the call. In nested subroutines,
+only the innermost is ended. \code|RETURN| is allowed only in a
+subroutine; a subroutine whose body ends without one returns implicitly
+(\std{3.1}, \std{3.2}).
+
+\section{STOP and ABORT}\label{sec-stmt-stop}
+
+\code|STOP| ends the execution of the whole program (\std{4.9}). It can
+stand anywhere, also in a subroutine; the value-result output parameters of the
+subroutine calls still active are then not set. \code|STOP| can be
+followed by an integer expression, as in \code|STOP 3;|, whose value is
+passed to the environment in which the program runs, like the status of
+\code|exit| in C. What the environment does with it is
+implementation-dependent, and the value must lie between the
+implementation parameters \code|MINSTOP| and \code|MAXSTOP|. Without an
+expression, the value passed is not determined.
+
+A program also ends when the end of its program body is reached
+(\std{1.2.3}). \code|STOP| is needed only to end it from somewhere else,
+or to pass a value.
+
+\code|ABORT;| is a non-local exit (\std{4.10}). A procedure call can name
+a label with an \emph{abort phrase}:
+\begin{lstlisting}
+CALIBRATE(SENSOR'ID : OFFSET) ABORT RECOVER;
+\end{lstlisting}
+When an \code|ABORT| statement is executed, control passes to the label
+in the abort phrase of the most recent procedure call that is still
+active and has one. All subroutine calls in between are terminated, and
+their value-result parameters are not set. The effect is that of an
+exception thrown in one place and caught at the call, with the handler
+reduced to a label. If no active call has an abort phrase, \code|ABORT|
+acts as \code|STOP|. Chapter~10 treats abort phrases together with the
+other parameters.
+
+\subsection*{Procedure calls}
+
+A procedure is called with a statement that consists of its name and,
+if it has parameters, the arguments in parentheses: the input arguments
+first, then a colon and the output arguments, as in \code|RESETALT;| or
+\code|SCALE(RAW, GAIN : CALIBRATED);| (\std{4.5}). A function cannot be called as a statement: a procedure call statement
+names a procedure (\std{4.5}, \std{3.1}), and a function is called only
+within an expression (\std{6.3}). The order in which the arguments are
+evaluated is not specified (\std{3.3}). Chapter~10 describes procedures
+and functions in full.
+
+\section{A complete program}\label{sec-stmt-program}
+
+The following program scans a table of sensor readings. A reading of 0
+means that no value was received and is skipped. Every other reading is
+classified as low, normal, high or faulty; the program counts the
+readings of each class and the alarms, which high and faulty readings
+raise, and it stops scanning at the first faulty reading:
+
+\example{ch09/scan}
+
+The loop variable \code|NN| is declared, so it can be used after the
+loop: \code|EXIT| leaves the loop at the faulty reading 999, and
+\code|NN| keeps the value 9 that it had then (\std{4.2}). The reading 40
+in entry 10 is never examined. The reading 0 in entry 3 is counted in
+\code|SKIPPED| and skipped with a \code|GOTO| to the label before the
+\code|END| of the body, which continues the loop with its next step.
+
+The first \code|CASE| classifies a reading with ranges and leaves the
+rest to \code|DEFAULT|; since 0 never reaches it, \code|DEFAULT| catches
+exactly the negative readings and those above 500. The second
+\code|CASE| shows \code|FALLTHRU|: a faulty reading records its position
+and then falls through into the alternative of the high readings, which
+counts the alarm. It needs no \code|DEFAULT|, because its lists name all
+four values of \code|LEVEL|, two of them with a null statement.
+
+The final \code|IF| could be written as a single assignment,
+\code|ALLCLEAR = ALARMS = 0;|---the pitfall of
+Section~\ref{sec-stmt-assign}, used here on purpose: \code|ALLCLEAR| is a
+\code|B 1|, and the second \code|=| compares.

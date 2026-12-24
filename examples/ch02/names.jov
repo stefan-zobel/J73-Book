@@ -1,0 +1,4 @@
+ITEM ALTITUDE S 15;
+ITEM X2 S 15;
+ITEM TIME'TO'GO U 15;              "the prime separates words"
+ITEM $TEMP S 15;                   "the meaning of $ depends on the compiler"

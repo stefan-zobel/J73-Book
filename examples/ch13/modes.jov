@@ -1,0 +1,31 @@
+START
+!COMPOOL ('TELEM');
+"Signal processing and mode logic of the level monitor"
+
+DEF PROC SMOOTH(OLD, LATEST) LEVEL;
+  BEGIN
+  ITEM OLD LEVEL;
+  ITEM LATEST LEVEL;
+  CONSTANT ITEM GAIN A 0,4 = 0.5;      "weight of the newest sample"
+  SMOOTH = OLD + LEVEL(GAIN * (LATEST - OLD));
+  END
+
+DEF PROC ADVANCE(LEVELIN, BADIN : CURRENT);
+  BEGIN
+  ITEM LEVELIN LEVEL;
+  ITEM BADIN U 15;
+  ITEM CURRENT MODE;
+  IF BADIN > MAXBAD;
+    CURRENT = V(FAULT);
+  CASE CURRENT;
+    BEGIN
+    (V(IDLE)):   IF BADIN = 0;
+                   CURRENT = V(NORMAL);
+    (V(NORMAL)): IF LEVELIN >= HIGHLEVEL;
+                   CURRENT = V(ALARM);
+    (V(ALARM)):  IF LEVELIN < LOWLEVEL;
+                   CURRENT = V(NORMAL);
+    (V(FAULT)):  ;                     "a fault is final"
+    END
+  END
+TERM

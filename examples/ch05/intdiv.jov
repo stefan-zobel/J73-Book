@@ -1,0 +1,25 @@
+START PROGRAM INTDIV;
+BEGIN
+  ITEM PP S 15 = 7;
+  ITEM NN S 15 = -7;
+  ITEM DD S 15 = 2;
+  ITEM TT S 15 = 3;
+  ITEM Q1 S 15;  ITEM Q2 S 15;  ITEM Q3 S 15;  ITEM Q4 S 15;
+  ITEM M1 S 15;  ITEM M2 S 15;  ITEM M3 S 15;  ITEM M4 S 15;
+  ITEM RR S 15;
+  ITEM E0 S 15;  ITEM E1 S 15;  ITEM E2 S 15;  ITEM E3 S 15;
+  Q1 = PP / DD;               "  7 /  2"
+  Q2 = NN / DD;               " -7 /  2"
+  Q3 = PP / (-DD);            "  7 / -2"
+  Q4 = NN / (-DD);            " -7 / -2"
+  M1 = PP MOD DD;
+  M2 = NN MOD DD;
+  M3 = PP MOD (-DD);
+  M4 = NN MOD (-DD);
+  RR = (* S,R 15 *)(PP / DD); "R does not round the division"
+  E0 = NN ** 0;
+  E1 = (DD ** TT) ** 2;       "(2**3)**2"
+  E2 = DD ** (TT ** 2);       "2**(3**2)"
+  E3 = DD ** (-1);            "1/(2**1)"
+END
+TERM

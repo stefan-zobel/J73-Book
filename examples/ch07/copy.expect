@@ -1,0 +1,8 @@
+CUR'ID(1)     = 4
+CUR'SPEED(1)  = 120
+CUR'SPEED(3)  = 0
+PREV'ID(1)    = 7
+PREV'SPEED(1) = 140
+PREV'SPEED(3) = 120
+FAST'ID       = 9
+FAST'SPEED    = 160

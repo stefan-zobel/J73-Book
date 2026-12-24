@@ -1,0 +1,167 @@
+% Preamble of the book: fonts, colors, the listing style for J73, the boxes,
+% and the macros of the text.  Plain \newcommand macros, listings and tables only, so that a
+% later HTML conversion with pandoc stays possible; no TikZ or other drawing.
+
+\usepackage{fontspec}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+\usepackage[english]{babel}
+\usepackage{microtype}
+\setlength{\emergencystretch}{3em}
+% Pages are not stretched to a common height: with many listings that
+% cannot be broken, a stretched page shows large gaps between paragraphs.
+\raggedbottom
+% Subsections (\subsection*), the headings within a section: in the size of
+% the text, with at least one empty line above them.
+\RedeclareSectionCommand[
+  font=\normalsize\sffamily\bfseries,
+  beforeskip=1.5\baselineskip plus 0.5\baselineskip minus 0.2\baselineskip,
+  afterskip=0.5\baselineskip]{subsection}
+% Room in the table of contents for two-digit section numbers (11.10).
+\RedeclareSectionCommand[tocnumwidth=2.7em]{section}
+% Colors, the same as in the user's guide of J73-jvm.  The palette is muted
+% on purpose: the colors only add to bold (reserved words) and italics
+% (comments), so that a listing reads the same printed in black and white
+% (build.sh gray).
+\usepackage{xcolor}
+\definecolor{LinkBlue}{rgb}{0.10,0.25,0.55}
+\definecolor{J73Keyword}{HTML}{1A3A8C}
+\definecolor{J73Param}{HTML}{1D6B6B}
+\definecolor{J73Comment}{HTML}{56705A}
+\definecolor{J73Background}{HTML}{F5F6F8}
+\definecolor{J73Frame}{HTML}{D3D7DD}
+\definecolor{J73Values}{HTML}{4A4A4A}
+\definecolor{J73ValuesRule}{HTML}{B4B8BE}
+\definecolor{PitfallRule}{HTML}{B06A1E}
+\definecolor{PitfallBack}{HTML}{FBF6EF}
+\definecolor{NoteRule}{HTML}{6B7A8F}
+\definecolor{NoteBack}{HTML}{F3F5F8}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{needspace}
+% L{width}: a column of the given width, set ragged right.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage{makeidx}
+\makeindex
+\usepackage[colorlinks,linkcolor=LinkBlue,urlcolor=LinkBlue,citecolor=LinkBlue,linktoc=all,bookmarksnumbered,pdfusetitle]{hyperref}
+
+\usepackage{listings}
+% A heading sets the flag @nobreak, which the first paragraph after it
+% clears.  A listing directly after a heading empties \everypar, so the
+% flag would stay set, and the next heading would omit its space above as
+% if it followed the first one directly.  The end of a listing clears it.
+\makeatletter
+\lst@AddToHook{DeInit}{\global\@nobreakfalse}
+\makeatother
+% J73 as written in MIL-STD-1589C: reserved words and names in upper case.
+% Class 1: the reserved words of 1589C 8.2.2, printed in bold dark blue
+% (also the words that are only reserved for future use).  Class 2: the
+% implementation parameters of 1589C 1.4, the names through which a program
+% sees its target machine (teal).  The type letters (S, U, F, A, B, C, P,
+% R, T, Z, V) are not reserved words and are printed as they are written.
+% Comments are delimited by " or by %.  The prime is treated as a letter,
+% not as a string delimiter: it also occurs inside names (MSG'SIZE, 1589C
+% 8.2.1), and as a letter it keeps literals such as 'IF' or 4B'A5' from
+% being split into keywords.
+\lstdefinelanguage{J73}{
+  sensitive=false,
+  morekeywords=[1]{ABORT,ABS,AND,BEGIN,BIT,BITSIZE,BLOCK,BY,BYREF,BYRES,BYTE,
+    BYTESIZE,BYVAL,CASE,COMPOOL,CONDITION,CONSTANT,DEF,DEFAULT,DEFINE,ELSE,
+    ENCAPSULATION,END,EQV,EXIT,EXPORTS,FALLTHRU,FALSE,FIRST,FOR,FREE,GOTO,
+    HANDLER,IF,IN,INLINE,INSTANCE,INTERRUPT,ITEM,LABEL,LAST,LBOUND,LIKE,LOC,
+    MOD,NENT,NEW,NEXT,NOT,NULL,NWDSEN,OR,OVERLAY,PARALLEL,POS,PROC,PROGRAM,
+    PROTECTED,READONLY,REC,REF,REGISTER,RENT,REP,RETURN,SGN,SHIFTL,SHIFTR,
+    SIGNAL,START,STATIC,STATUS,STOP,TABLE,TERM,THEN,TO,TRUE,TYPE,UBOUND,
+    UPDATE,WHILE,WITH,WORDSIZE,WRITEONLY,XOR,ZONE},
+  morekeywords=[2]{BITSINBYTE,BITSINPOINTER,BITSINWORD,BYTEPOS,BYTESINWORD,
+    FIXEDPRECISION,FLOATPRECISION,FLOATRADIX,FLOATRELPRECISION,
+    FLOATUNDERFLOW,IMPLFIXEDPRECISION,IMPLFLOATPRECISION,IMPLINTSIZE,
+    INTPRECISION,LOCSINWORD,MAXBITS,MAXBYTES,MAXFIXED,MAXFIXEDPRECISION,
+    MAXFLOAT,MAXFLOATPRECISION,MAXINT,MAXINTSIZE,MAXSIGDIGITS,MAXSTOP,
+    MAXTABLESIZE,MINFIXED,MINFLOAT,MINFRACTION,MININT,MINRELPRECISION,
+    MINSCALE,MINSIZE,MINSTOP},
+  morecomment=[s]{"}{"},
+  morecomment=[s]{\%}{\%},
+  alsoletter={\$'},
+}
+\lstset{
+  language=J73,
+  basicstyle=\ttfamily\small,
+  keywordstyle=[1]{\bfseries\color{J73Keyword}},
+  keywordstyle=[2]{\color{J73Param}},
+  commentstyle=\itshape\color{J73Comment},
+  stringstyle=\color{black},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  upquote=true,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{J73Frame},
+  backgroundcolor=\color{J73Background},
+  framesep=0.5em,
+  xleftmargin=1.5em,
+  xrightmargin=0.5em,
+  framexleftmargin=0.3em,
+  aboveskip=0.8\baselineskip,
+  belowskip=0.6\baselineskip,
+}
+% The values of variables at the end of an example: a J73 program has no
+% output (Section 1.3), so the book shows what the variables hold.
+\lstdefinestyle{values}{
+  language={},
+  basicstyle=\ttfamily\small\color{J73Values},
+  backgroundcolor={},
+  frame=leftline,
+  framerule=1.5pt,
+  rulecolor=\color{J73ValuesRule},
+  xleftmargin=1.5em,
+  framexleftmargin=0.6em,
+}
+% A fragment of the syntax, in the notation of the standard.
+\lstdefinestyle{syntax}{
+  language={},
+  frame=none,
+  backgroundcolor={},
+  basicstyle=\ttfamily\small,
+  xleftmargin=1.5em,
+}
+
+% \example{ch02/sumsq}: the program book/examples/ch02/sumsq.jov, followed by
+% the values its variables hold at the end (sumsq.expect), if that file
+% exists.  \program{...}: the program only.  \valuesof{...}: the values only.
+\newcommand{\program}[1]{\lstinputlisting[language=J73]{examples/#1.jov}}
+\newcommand{\valuesof}[1]{%
+  \par\noindent{\small\sffamily At the end:}%
+  \lstinputlisting[style=values,aboveskip=0.2\baselineskip]{examples/#1.expect}}
+\newcommand{\example}[1]{\program{#1}\IfFileExists{examples/#1.expect}{\valuesof{#1}}{}}
+% Page breaks around listings, headings and boxes.
+\InputIfFileExists{pagebreaks.tex}{}{}
+
+% Inline J73: \code|ITEM X S 15;|.
+\newcommand{\code}{\lstinline}
+
+% \term{fixed-point type}: a term introduced here (italic, in the index).
+% \st{item}: the term the standard (MIL-STD-1589C) uses for the same thing
+% (sans-serif, in the index, so that a reader of the standard finds it).
+% \std{2.1.1.3}: a reference to a section of MIL-STD-1589C.
+\newcommand{\term}[1]{\emph{#1}\index{#1}}
+\newcommand{\st}[1]{\textsf{#1}\index{#1@\textsf{#1} (1589C)}}
+\newcommand{\std}[1]{\mbox{1589C~#1}}
+
+% A note on what depends on the machine (the implementation parameters),
+% and a trap that the compiler does not report: boxes with a thin rule on
+% the left and a light background, the heading in bold.
+\usepackage[breakable,skins]{tcolorbox}
+\newtcolorbox{machinenote}{breakable,enhanced jigsaw,
+  colback=NoteBack,colframe=NoteRule,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=0.8em,right=0.8em,top=0.5em,bottom=0.5em,fontupper=\small,
+  before upper={\textbf{Machine note.}\ }}
+\newtcolorbox{pitfall}{breakable,enhanced jigsaw,
+  colback=PitfallBack,colframe=PitfallRule,boxrule=0pt,leftrule=2.5pt,arc=0pt,
+  left=0.8em,right=0.8em,top=0.5em,bottom=0.5em,fontupper=\small,
+  before upper={\textbf{Pitfall.}\ }}
+% Room for three-digit page numbers in the table of contents
+\DeclareTOCStyleEntries[pagenumberwidth=2.2em]{tocline}{chapter,section}

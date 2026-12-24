@@ -1,0 +1,4 @@
+ITEM GAIN F = 0.75;
+ITEM LIMIT F 36 = 1.5E-3;
+ITEM BIGNUM F = 1E6;            "no point needed with an exponent"
+ITEM COUNT U 15 = 3;            "an integer literal"

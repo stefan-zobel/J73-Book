@@ -1,0 +1,9 @@
+TYPE KNOTS U 10;                     "0 to 1023 knots"
+TYPE AIRSPEED KNOTS;                 "another name for U 10"
+TYPE PHASE STATUS (V(TAXI), V(CLIMB), V(CRUISE), V(DESCENT));
+ITEM GROUNDSPEED KNOTS;
+ITEM TRUEAIRSPEED AIRSPEED;
+ITEM NOW PHASE;
+ITEM HEADING U 9;                    "degrees"
+ITEM FUEL A 12,3;                    "pounds, to an eighth of a pound"
+ITEM CRUISEALT STATIC S 15;          "STATIC comes before the type"

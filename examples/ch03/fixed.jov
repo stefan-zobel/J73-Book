@@ -1,0 +1,4 @@
+ITEM ANGLE A 2,13;      "2 integer bits, at least 13 fraction bits"
+ITEM RATE A 9,6;        "9 integer bits, at least 6 fraction bits"
+ITEM COARSE A 7;        "fraction FIXEDPRECISION-7"
+ITEM TINY A -3,15;      "magnitude at most 1/8, steps of 2**-15 or finer"

@@ -1,0 +1,8 @@
+OK1         = TRUE
+OK2         = FALSE
+OK3         = TRUE
+NTRACKS     = 2
+TRKSPEED(1) = 250
+TRKSPEED(2) = 410
+TOP         = 410
+NEXTTOP     = 250

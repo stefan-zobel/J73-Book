@@ -1,0 +1,23 @@
+START PROGRAM COPY;
+BEGIN
+  TABLE CURRENT(1:3) = 7, 140, 9, 160, 4, 120;
+    BEGIN
+    ITEM CUR'ID U 8;
+    ITEM CUR'SPEED S 15;
+    END
+  TABLE PREVIOUS(1:3);             "same structure, other item names"
+    BEGIN
+    ITEM PREV'ID U 8;
+    ITEM PREV'SPEED S 15;
+    END
+  TABLE FASTEST;                   "one record of the same structure"
+    BEGIN
+    ITEM FAST'ID U 8;
+    ITEM FAST'SPEED S 15;
+    END
+  PREVIOUS = CURRENT;              "the whole table"
+  FASTEST = CURRENT(2);            "one entry"
+  CURRENT(1) = CURRENT(3);         "an entry of the same table"
+  CUR'SPEED(3) = 0;
+END
+TERM

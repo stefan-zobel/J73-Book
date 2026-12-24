@@ -1,0 +1,714 @@
+\chapter{Tables and blocks}\label{ch-tables}
+
+J73 has a single construct for what today's languages call arrays,
+records, arrays of records and bit-field structures: the \term{table}.
+A table is a record, or an array of records, and its declaration says
+how much of the layout the programmer wants to fix. An ordinary table
+describes only the fields and leaves the layout to the compiler; a
+specified table fixes every field to a word and a bit. Between the two,
+the declaration can ask for dense packing, for several records in one
+word, or for a struct-of-arrays layout instead of an array of structs.
+This chapter describes tables, then the two constructs that group and
+place data in storage: blocks, which keep data together, and overlays,
+which let data share storage.
+
+\section{Tables: arrays of records}\label{sec-tab-intro}
+
+A \code|TABLE| declaration declares a table: a record, or an array of
+records (\std{2.1}). A record is called an \st{entry}, and its fields
+are \st{table items}, or simply items. With a dimension list after the
+name, the table is an array of entries; without one, it has a single
+entry (\std{2.1.2}):
+
+\example{ch07/tracks}
+
+\code|TRACK| is an array of three records, each with the fields
+\code|RANGE|, \code|BEARING| and \code|FRIENDLY|; \code|ORIGIN| is a
+single record. The items are declared like scalar variables, between
+\code|BEGIN| and \code|END|. An entry with a single item needs no
+\code|BEGIN| and \code|END|; the next section shows this form.
+
+The unusual part is how an item is referenced: by its own name,
+followed by the indices of the entry (\std{6.1}). There is no
+\code|TRACK(1).RANGE| as in C; the item of the first entry is
+\code|RANGE(1)|. The items of an undimensioned table are written without
+indices, like scalar variables: \code|ORIGIN'X|. The table name stands
+for the table as a whole or, with indices, for a whole entry:
+\code|TRACK| is the array, \code|TRACK(2)| its second record.
+
+\begin{pitfall}
+Since an item is referenced without the name of its table, the names of
+the items belong to the scope in which the table is declared, together
+with all other names there, and no two names in a scope may have the
+same spelling (\std{1.3.2}). Two tables in the same scope cannot both
+have an item \code|COUNT|, and an item cannot have the name of a
+variable. The examples in this book therefore give the items of a
+table a common prefix, as \code|ORIGIN'X| does. Tables declared with a type name are
+the exception (Section~\ref{sec-tab-types}).
+\end{pitfall}
+
+A table has storage duration like any variable: static outside of
+subroutines, automatic inside them unless it is declared \code|STATIC|
+(\std{2.1.2}); only static tables can have initial values. The value of
+an item that has received no value, by an initial value or by an
+assignment, is undefined (\std{2.1}).
+
+\section{Dimensions and bounds}\label{sec-tab-dims}
+
+The dimension list gives, for each dimension, a lower and an upper
+bound, separated by a colon (\std{2.1.2.1}). If the lower bound is
+omitted, it is 0, so \code|TABLE T(9)| has ten entries numbered 0 to 9.
+A table has at most seven dimensions, the bounds are constant
+expressions, and the lower bound must not be greater than the upper
+bound; J73 has no empty arrays. The bounds can also be enumerators: an
+upper bound \code|V(LANDING)| with an omitted lower bound gives one
+entry for each value of the enumeration from the first one up to
+\code|V(LANDING)|. Only enumeration types with the default representation
+(numbered from 0, Section~\ref{sec-status}) may be used for bounds.
+
+\example{ch07/bounds}
+
+\code|FUEL| shows the short form of an entry with a single item: the
+item declaration follows the table without \code|BEGIN| and \code|END|.
+Its six entries are indexed by the flight phases, as in
+\code|FUEL'USED(V(CLIMB))|; an enumerator in an index takes the type of
+the dimension (\std{7.0}). Bounds can be negative, as in \code|TEMPS|.
+
+In a table with several dimensions, the entries are arranged so that
+the rightmost index varies fastest (\std{2.1.2.2}): row-major order, as
+in C. The built-in functions in the following table give a program the
+bounds and sizes of a table; each takes the name of a table or of a
+table type (\std{6.3.9}, \std{6.3.10}, \std{6.3.12}):
+
+\begin{center}
+\begin{tabular}{L{0.3\textwidth}L{0.6\textwidth}}
+\toprule
+Function & Value \\
+\midrule
+\code|LBOUND(|$t$\code|,|$d$\code|)| & lower bound of dimension $d$; the leftmost dimension is 0 \\
+\code|UBOUND(|$t$\code|,|$d$\code|)| & upper bound of dimension $d$ \\
+\code|NENT(|$t$\code|)| & number of entries, the product over all dimensions \\
+\code|NWDSEN(|$t$\code|)| & number of words of storage of each entry \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code|LBOUND| and \code|UBOUND| return a value of the type of the
+dimension, so \code|LBOUND(FUEL, 0)| is the enumerator \code|V(TAXI)|.
+For integer bounds, the type of a dimension is
+\code|S IMPLINTSIZE(MINSIZE(|$b$\code|))|, where $b$ is the bound of
+the greatest magnitude (\std{2.1.2.1}). \code|LBOUND|, \code|UBOUND|
+and \code|NENT| are constant expressions (\std{5.0}), except
+\code|UBOUND| and \code|NENT| of a parameter with \code|*| dimensions
+(Section~\ref{sec-tab-params}).
+
+An index must lie within the bounds of its dimension, and a reference
+must not reach storage outside the table (\std{6.1}).
+
+\begin{pitfall}
+The standard states the rule for indices as a constraint on the
+program and says nothing about a check at run time. With the
+declarations above, \code|CELL(5, 0)| is an error, but whether the
+compiler or the running program detects it is not specified.
+
+A related trap: a loop letter takes the type of its initial value
+(\std{4.2}), so the loop
+\code|FOR I : LBOUND(TT, 0) BY 1 WHILE I <= UBOUND(TT, 0);| gives
+\code|I| the type of the dimension. After the last iteration, \code|I|
+is one more than the upper bound. For \code|TT(0:15)| the type is
+\code|S IMPLINTSIZE(4)|, and if \code|IMPLINTSIZE(4)| is 4, the value 16
+is outside its range. The examples of this chapter use bounds for which
+this cannot happen.
+\end{pitfall}
+
+\section{Tables of a single unnamed item}\label{sec-tab-unnamed}
+
+If each entry holds a single value, the item can remain unnamed: a type
+follows the dimension list directly (\std{2.1.2.3}). Such a table is
+the plain array of other languages:
+
+\example{ch07/squares}
+
+The table name with indices then refers to the value itself: the type
+of \code|SQUARE(2)| is \code|U 8|, and every operation applies to the
+item (\std{6.1}). Only \code|LOC|, \code|NWDSEN| and \code|REP| see
+more than the item: they refer to the whole storage of the entry,
+including any unused bits around the item.
+
+\section{Initial values}\label{sec-tab-presets}
+
+An initial value for a table (\st{table preset}) is a list of values,
+and it can be written in two places (\std{2.1.6}). On an item, it gives
+the values of that item in the successive entries. After the dimension
+list, before the \code|BEGIN|, it gives the values of all items, entry
+by entry: the first value for the first item of the first entry, and so
+on, in the order in which the items are \emph{declared}, whatever order
+the compiler chooses for their storage. If a table has a preset after
+its dimension list, its items cannot have presets of their own.
+As for items, only a static table can have a preset (\std{2.1.2}): a
+table declared in a subroutine needs \code|STATIC|, unless it is a
+constant table, which is always static (\std{2.1.3}).
+
+Entries are initialized in the order of their indices, with the
+rightmost index varying fastest. Three more features make long lists
+short:
+\begin{itemize}
+\item An omitted value, an empty place between commas, leaves the
+  corresponding item undefined.
+\item A \term{repetition count} repeats a parenthesized list:
+  \code|4(0)| is four zeros, \code|3(TRUE, FALSE)| six alternating
+  values. Repetitions can be nested.
+\item A \term{positioner} \code|POS(|$i$\code|):| continues the
+  initialization at the entry with the indices $i$. It gives as many
+  indices as the table has dimensions.
+\end{itemize}
+
+\example{ch07/presets}
+
+\code|SCORE(1)| to \code|SCORE(3)| get the value 1, \code|SCORE(8)| and
+\code|SCORE(9)| the values 5 and 6, and the other entries remain
+undefined, as do the entries of \code|DIAG| off the diagonal. No bit may
+be initialized twice, and a value that is omitted cannot be supplied by a
+later part of the same preset (\std{2.1.6}). The values must be
+convertible to the type of the item by the rules of an assignment.
+
+A \code|CONSTANT TABLE| must have a preset, and its values cannot be
+changed (\std{2.1.3}). Unlike a constant item, a constant table cannot
+be used in a constant expression: \code|POWER(3)| is a value at run
+time, not at compile time.
+
+\begin{pitfall}
+An index of a constant table must have exactly the type of its
+dimension, and no implicit conversion takes place (\std{6.2}). The
+dimension of \code|CONSTANT TABLE DAYS (1:12) U 5| has the type
+\code|S IMPLINTSIZE(4)| (\std{2.1.2.1}), so \code|DAYS(MONTH)| with an
+item \code|MONTH| of type \code|U 8| is an error, although the same
+index into an ordinary table is converted. Literals and loop letters
+have types that follow from their values (\std{4.2}, \std{8.3.1}) and
+match only where the implementation happens to give them the same
+size. A loop that starts at \code|LBOUND(DAYS, 0)| gives its letter the
+type of the dimension (\std{6.3.9}); mind the trap at the end of the loop
+described above.
+\end{pitfall}
+
+\section{Whole tables and entries}\label{sec-tab-whole}
+
+A table and an entry are values that can be assigned as a whole
+(\std{4.1}, \std{5.6}). In C terms, an assignment of an entry or of
+an undimensioned table is a struct assignment, and an assignment of a
+dimensioned table copies the whole array:
+
+\example{ch07/copy}
+
+The assignment requires that the two sides have equivalent types, and
+for tables equivalence is structural (\std{7.0}). Two tables have
+equivalent types if
+\begin{itemize}
+\item both are ordinary or both are specified, and they have the same
+  structure (serial, parallel or tight; Section~\ref{sec-tab-parallel});
+\item they have the same number of dimensions and the same number of
+  entries in each dimension;
+\item their entries have the same number of items, in the same textual
+  order, with equivalent types and, in ordinary tables, the same
+  packing, and either both or neither have an \code|!ORDER| directive;
+\item in specified tables, the entries have the same size and the items
+  the same positions.
+\end{itemize}
+The names of the items do not matter, nor do the bounds or the type of
+the bounds: a table with the dimension \code|(1:3)| is equivalent to one
+with \code|(0:2)| or with three enumerators as bounds, if the entries
+agree. An entry counts as a table without dimensions, so
+\code|FASTEST = CURRENT(2);| assigns an entry to an undimensioned table
+of the same structure. A table whose entry is an unnamed item is never
+equivalent to one whose entry declares a named item.
+
+There are no implicit conversions between table types. An explicit
+conversion to a table type (\st{table conversion}) accepts only a table
+of that type, merely to assert its type, or a bit string whose length is
+the \code|BITSIZE| of the table type (\std{7.0}).
+
+Tables cannot be compared: the relational operators apply to numbers,
+bit and character strings, enumerations and pointers, not to tables
+(\std{5.2.1}). Two tables must be compared item by item.
+
+\begin{pitfall}
+\code|REP(AA) = REP(BB)| is legal for tables of at most \code|MAXBITS|
+bits: it compares the raw bits of the two tables as bit strings
+(\std{7.0}). But the raw bits include the unused
+bits between and around the items, and their values are
+implementation-dependent (\std{2.1.2.3}, \std{2.1.2.4}). Two tables
+whose items are all equal can therefore compare unequal in this way.
+\end{pitfall}
+
+\section{The layout of ordinary tables}\label{sec-tab-layout}
+
+All tables so far were \st{ordinary tables}, in which ``only the logical
+structure is described'' (\std{2.1.2}). The compiler chooses the layout,
+much as a Rust compiler does for a \code|struct| without
+\code|#[repr(C)]|: it may reorder the items of an entry to reduce the
+storage an entry occupies (\std{2.1.2.3}). Two things are fixed in any
+case: tables of the same type have the same representation, and entries
+of tables that are not tight never share a word (\std{2.1.2.3},
+\std{2.1.2.2}). Beyond
+that, the declaration can influence the layout in two ways.
+
+The first is the \term{packing} of the items within an entry, given by a
+letter (\st{packing specifier}) after the dimension list and the
+structure, if any, which applies to all items, or after the type of an item, which applies to that item
+alone (\std{2.1.2.3}):
+\begin{center}
+\begin{tabular}{lL{0.75\textwidth}}
+\toprule
+Letter & Packing \\
+\midrule
+\code|N| & no packing: no two items share a word. The default, except in tight tables. \\
+\code|M| & medium: between \code|N| and \code|D|; its exact meaning is implementation-dependent. \\
+\code|D| & dense: items occupy adjacent bits. Non-character items of a word or more begin on a word boundary, shorter ones do not cross one; the bytes of a character item that crosses a word boundary lie on byte boundaries. The default in tight tables. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The second is the \code|!ORDER| directive, written directly after the
+\code|BEGIN| of the entry (\std{9.11}). It makes the compiler allocate
+the items in the order of their declarations: earlier items at lower
+addresses and, where items share a word, to the left of later ones.
+
+\program{ch07/packing}
+
+\code|CONTACTS| asks for dense packing, except for \code|KIND|, which
+gets its own word. Without \code|!ORDER|, the compiler decides in which
+order the items are placed. \code|ORDERED| fixes the order.
+
+Even then, an ordinary table does not fix its layout bit by bit. With
+\code|D| the items occupy adjacent bits, but the standard gives only the
+minimum number of bits an integer occupies (\std{2.1.1.1}), and for a
+fixed-point item in a packed table it says only that no more than its
+nominal precision plus a sign bit is \emph{needed} (\std{2.1.1.3}).
+Where a layout must match a format outside the program, a specified
+table is the tool (Section~\ref{sec-tab-specified}).
+
+\begin{machinenote}
+What an ordinary table leaves to the implementation: the order of the
+items without \code|!ORDER|; the number of bits and words each item
+occupies; the meaning of \code|M|; the values of the unused bits
+(\std{2.1.2.3}); and therefore \code|NWDSEN| and the \code|BITSIZE| of
+entries and tables. The \code|BITSIZE| of a table that is not tight is
+the number of bits from the first bit of its first word to the last bit
+of its last word (\std{6.3.8}). An entry may occupy at most
+\code|MAXBITS/BITSINWORD| words, and a table at most
+\code|MAXTABLESIZE| words (\std{2.1.2.1}, \std{2.1.2.3}).
+\end{machinenote}
+
+\begin{pitfall}
+A fixed-point item in a packed table (packed ordinary, tight or
+specified) may be stored with fewer bits than the same type outside a
+table. Its implemented precision is \code|BITSIZE(REP(|$x$\code|))-1|,
+and an assignment rounds or truncates to that precision, according to
+the rounding mode of the item (\std{2.1.1.3}, \std{4.1}, \std{7.0}). A
+value assigned to such an item can therefore change even where the same
+assignment to a variable of the same type outside a table would not
+change it.
+\end{pitfall}
+
+\section{Serial and parallel tables}\label{sec-tab-parallel}
+
+A dimensioned table has a \term{structure} that decides how the words
+of its entries follow each other (\std{2.1.2.2}). In a \term{serial}
+table, the default, all words of the first entry come first, then all
+words of the second entry, and so on: an array of structs. In a
+\term{parallel} table, declared with \code|PARALLEL| after the
+dimension list, word 0 of every entry comes first, then word 1 of every
+entry, and so on: a struct of arrays, at the granularity of words. There
+is no keyword for serial structure; it is simply the absence of
+\code|PARALLEL| (and of \code|T|, Section~\ref{sec-tab-tight}).
+
+\program{ch07/parallel}
+
+Suppose that each of the two items occupies one word, so that
+\code|NWDSEN| is 2 for both tables; the \code|!ORDER| directives put the
+azimuth in word 0 of each entry. The six words of each table then hold:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Word & Serial & Parallel \\
+\midrule
+0 & \code|S'AZIMUTH(0)| & \code|P'AZIMUTH(0)| \\
+1 & \code|S'ELEVATION(0)| & \code|P'AZIMUTH(1)| \\
+2 & \code|S'AZIMUTH(1)| & \code|P'AZIMUTH(2)| \\
+3 & \code|S'ELEVATION(1)| & \code|P'ELEVATION(0)| \\
+4 & \code|S'AZIMUTH(2)| & \code|P'ELEVATION(1)| \\
+5 & \code|S'ELEVATION(2)| & \code|P'ELEVATION(2)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The code that uses the table is the same for both: \code|P'AZIMUTH(1)|
+is written exactly like \code|S'AZIMUTH(1)|. The choice between an array
+of structs and a struct of arrays, which today's data-oriented designs
+make by rewriting the data structures, is in J73 a single word in the
+declaration. An item in a parallel table must not cross a word boundary.
+If several items share a word, as with \code|D| packing, they stay
+together in that word, so a parallel table is a struct of arrays of
+words, not necessarily of items.
+
+An entry of a parallel table that has more than one word is not
+contiguous in storage, and some operations refuse parallel tables:
+\code|REP| cannot be applied to an entry of a parallel table
+(\std{7.0}), and a pointer to an undimensioned parallel table type
+cannot be dereferenced (\std{6.1}).
+
+\section{Tight tables}\label{sec-tab-tight}
+
+In all tables so far, each entry occupies at least one word. A
+\term{tight} table, declared with \code|T| after the dimension list,
+stores several entries in one word, but never lets an entry cross a word
+boundary (\std{2.1.2.2}). A number after the \code|T| gives the bits
+each entry occupies; without it, each entry gets the minimum number of
+bits it needs. The number must not be smaller than that minimum, nor
+greater than \code|BITSINWORD|. Packing (within an entry) and tight
+structure (between entries) are independent, but the default packing of
+a tight table is \code|D|, and \code|N| is allowed only if an entry has a
+single item.
+
+\program{ch07/tight}
+
+\code|ALARM| is a bit array, like \code|std::bitset| in C++, but with
+the ordinary syntax of a table: \code|ALARM(17) = TRUE;|. In
+\code|CODES|, each entry receives 4 bits, and the entry is
+right-justified in them; in an ordinary tight table, the items of an
+entry are also right-justified within the bits of the entry
+(\std{2.1.2.2}). The
+\code|BITSIZE| of an entry of a tight table is the number of bits given
+after \code|T| (or the default), and the \code|BITSIZE| of the table
+runs from the first bit of its first word to the last bit of its last
+entry (\std{6.3.8}).
+
+\begin{machinenote}
+The standard does not say how many entries a word of a tight table
+holds, nor in which order the entries of one word are placed, only that
+several entries share a word and none crosses a word boundary. The
+entries of tight tables are treated differently in two places: an entry
+of a tight table is normally passed to a subroutine by value, not by
+reference (\std{3.3}), and a pointer to an undimensioned tight table
+type cannot be dereferenced (\std{6.1}).
+\end{machinenote}
+
+\section{Specified tables}\label{sec-tab-specified}
+
+A \st{specified table} describes ``the detailed physical layout of the
+table'' (\std{2.1.2}): the programmer gives the size of each entry in
+words and the position of each item in the entry. Instead of a packing
+letter, the declaration has \code|W| and the number of words per entry,
+and each item has a position \code|POS(|\emph{bit}\code|,|\emph{word}\code|)|
+after its type (\std{2.1.2.4}). Words are numbered from 0 within the
+entry, and bits from 0 at the \emph{leftmost} bit of the word. C bit
+fields look similar, but in C the order of the bit fields within their
+unit of storage is up to the compiler; in a J73 specified table the
+positions are part of the declaration.
+
+\program{ch07/header}
+
+The items of one entry of \code|HEADER| occupy these positions, where
+each item is shown with its logical size, its \code|BITSIZE|
+(\std{6.3.8}):
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+Item & Word & Bits & Size \\
+\midrule
+\code|VERSION| & 0 & 0--2 & 3 \\
+\code|PRIORITY| & 0 & 3--4 & 2 \\
+\code|URGENT| & 0 & 5 & 1 \\
+\code|LENGTH| & 0 & 6--15 & 10 \\
+\code|CONTROL| & 0 & 0--5 & 6 \\
+\code|SEQUENCE| & 1 & 0--14 & 15 \\
+\code|PARITY| & 1 & \code|BITSINWORD-1| & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\code|CONTROL| overlaps the first three items: overlapping items are
+allowed and give the effect of a C \code|union| within a record. Only one
+of two overlapping items can have an initial value (\std{2.1.2.4}). The
+position is a constant expression, so \code|PARITY| is placed in the
+last bit of word 1 whatever the size of a word.
+
+The positions are subject to a few rules (\std{2.1.2.4}):
+\begin{itemize}
+\item The starting bit must be less than \code|BITSINWORD|, and an item
+  must end within the entry.
+\item A non-character item of a word or less must not cross a word
+  boundary. A character item may begin at any byte position
+  \code|BYTEPOS(|$k$\code|)| of the machine, and at any bit if it does
+  not cross a word boundary.
+\item Instead of a starting bit, \code|*| asks for the size and alignment
+  that the item would have outside a table, for efficient access:
+  \code|ITEM COUNTER S 15 POS(*,1);|.
+\item An implementation may restrict the starting bits of pointer items
+  that have an initial value.
+\end{itemize}
+A specified table can also be tight: \code|TABLE CELLS(0:99) T 6 W;|
+gives each entry 6 bits, and the number of words after \code|W| is then
+omitted. In a tight table the starting word must be 0, and the starting
+bit counts from the start of the entry. A specified table can be
+\code|PARALLEL| as well.
+
+\begin{machinenote}
+A specified table fixes much, but not everything. \code|HEADER| is legal
+only if \code|BITSINWORD| is at least 16: with fewer bits,
+\code|LENGTH| would cross a word boundary. With 16-bit words, the
+entry is exactly the 32 bits shown. With 32-bit words, the declaration
+is just as legal, but each word has 16 more bits: the items occupy the
+left half of each word, \code|PARITY| moves to bit 31, and the other
+bits are unused. A table that describes a format outside the program,
+such as a message, therefore matches that format only on machines with
+the word size for which it was written. Also left to the implementation
+are the values of the unused bits; the representation of the values in
+their bits (two's complement or not, the encoding of characters, the
+format of floating-point numbers); which end of a word counts as the
+left in terms of addresses and significance; and the placement of items
+positioned with \code|*|. Finally, the standard does not state in a
+sentence of its own that an item occupies exactly its logical size in
+bits; it requires at least that many (\std{2.1.1.1}). The number of bits
+an item actually occupies is what \code|REP| sees (\std{7.0}):
+\code|BITSIZE(REP(LENGTH(0)))|.
+\end{machinenote}
+
+\section{Tables with variable-length entries}\label{sec-tab-varlen}
+
+A specified table declared with \code|V| instead of \code|W| has
+\term{variable-length entries} (\std{2.1.2.4}). The name promises more
+than the construct does: each entry of such a table is one word, and an
+index selects a word, not a record. The items are positioned relative
+to that word, and an item with starting word 2 lies two words further
+on. A logical record of several words is then a sequence of entries, and
+the program must know where each record begins:
+
+\program{ch07/messages}
+
+The table holds 100 words, filled with messages of one, two or three
+words. If a message begins at word 40, its altitude is
+\code|MSG'ALT(40)|, which lies in word 41. The program finds the next
+message by adding the size of the current one, as in this fragment:
+
+\program{ch07/scan}
+
+The loop letter takes the type of the dimension, which holds at least
+the values up to 127, and since \code|MSG'SIZE| has at most the value
+15, \code|I| stays within that type. The loop relies on every message
+having a size of at least 1. ``It is entirely up to the programmer to
+keep track of the actual length of logical entries in such tables,''
+says the standard. A table with variable-length entries must declare
+its items with \code|ITEM| declarations, not as a single unnamed item,
+and it cannot have an initial value or a structure. The declaration of \code|MSG| requires
+\code|BITSINWORD| to be at least 8, since \code|MSG'KIND| occupies bits
+4 to 7.
+
+\section{Table types and LIKE}\label{sec-tab-types}
+
+A table type is declared with \code|TYPE| \emph{name} \code|TABLE|,
+followed by what would follow the name in a table declaration, except
+for \code|STATIC| and an initial value (\std{2.2}). A table type can be dimensioned, as
+\code|ROUTE| below, and a table can be declared with a type name in
+place of the description of its entry:
+
+\program{ch07/types}
+
+A table type fixes the representation: all tables of the type have the
+same layout (\std{2.2}). \code|HOME| and \code|TARGET| have the same
+type, and their items have the same names; since an item is
+referenced without the name of its table, such a name alone would not
+say which table is meant. A table declared with a type name gives
+access to its items only through a pointer (\std{2.1.2}): with \code|PP| a pointer of type \code|P POINT|,
+the assignment \code|PP = LOC(HOME);| makes \code|PX @ PP| the item
+\code|PX| of \code|HOME| (\std{6.1}, \std{6.3.1}). Chapter~8 describes
+pointers. Without a pointer, a program can use such tables as wholes:
+\code|TARGET = HOME;|, \code|PATH(3) = HOME;| and \code|PATH = LEG;| are
+legal assignments, and \code|LBOUND|, \code|UBOUND|, \code|NENT| and
+\code|NWDSEN| accept the name of a table type. Table types are also
+needed for typed pointers to tables, whose type is given by a type name
+(\std{2.1.1.7}), and they are the way to give several tables the same,
+guaranteed layout.
+
+A table that has dimensions of its own must not be declared with a
+dimensioned type: \code|PATH(1:10)| uses the undimensioned
+\code|POINT|.
+
+\subsection*{Extending a record with LIKE}
+
+In a table type declaration, \code|LIKE| followed by the name of another
+table type includes the items of that type in the new entry (\std{2.2}).
+\code|POINT3| consists of \code|PX|, \code|PY| and \code|PZ|. The items
+taken over keep the positions they have in \code|POINT|, measured from
+the start of the entry; a packing letter or an \code|!ORDER| directive
+in the new declaration applies only to the new items. Unused space
+within the part taken over may be filled with new items of a packed
+entry. A C programmer knows the idiom of a ``base'' struct as the first
+member of a derived struct; \code|LIKE| is that idiom built into the
+language, with the guarantee that the base part has the same layout in
+both.
+
+The two types must be of the same kind: both ordinary or both specified,
+with the same structure. In specified tables, the size of the entry
+after \code|W| counts the items taken over, and it must not be smaller
+than that of the type after \code|LIKE|; in tight tables, the same holds
+for the bits per entry. \code|LIKE| exists only in type declarations,
+not in table declarations.
+
+\section{Tables as parameters}\label{sec-tab-params}
+
+Tables, and entries of tables that are not tight, are normally passed
+to subroutines by reference (\std{3.3}); Chapter~10 describes the
+exceptions. The type of a formal table
+parameter must be equivalent to that of the argument, down to the
+attributes and the order of allocation of all items. A dimension of
+\code|*| in the declaration of a formal parameter accepts any number of
+entries in that dimension, like a slice in Rust or an open array
+parameter in Modula-2 (\std{2.1.2.1}):
+
+\example{ch07/sumall}
+
+Whatever the bounds of the argument, the indices of a \code|*|
+dimension run from 0 to $n-1$, where $n$ is the number of entries in
+that dimension; \code|LBOUND| is 0 and \code|UBOUND| is $n-1$
+(\std{6.3.9}). If one dimension of a parameter is \code|*|, all must be.
+A \code|*| is allowed only in the declaration of a formal parameter,
+and \code|REP| cannot be applied to a table with \code|*| dimensions
+(\std{7.0}). The function uses the local variable \code|ACC| because the
+name of a function inside its own body, used in an expression, is a
+recursive call (\std{3.2}).
+
+\section{Blocks}\label{sec-tab-blocks}
+
+A \st{block} groups items, tables and other blocks into one contiguous
+area of storage (\std{2.1.4}):
+
+\example{ch07/blocks}
+
+Blocks are J73's counterpart of a Fortran \code|COMMON| block, or of a
+C \code|struct| that collects global variables. Unlike a C
+\code|struct|, a block is not a scope: its components are referenced by
+their names alone, as \code|FIXES| and \code|ERROR'COUNT| are, and
+these names belong to the scope that contains the block (\std{1.3.2},
+\std{6.1}). Nor is a block a value. There is no block formula (\std{5.0}), so a
+block cannot be assigned or compared as a whole, although it can be
+passed to a subroutine (\std{3.3}).
+
+The order of the components in storage is not implied by their order in
+the declaration; the compiler may reorder them, unless the block begins
+with \code|!ORDER| (\std{2.1.4}, \std{9.11}). A block has the storage
+duration of an ordinary declaration at its place: static outside of
+subroutines, automatic inside them unless it is declared
+\code|STATIC|. Its components inherit it and must not declare a storage
+duration of their own. The components of a static block can have initial
+values, written on the components themselves. A constant declared in a
+block is given storage, and the block must then be static
+(\std{2.1.3}, \std{2.1.4}). The \code|BITSIZE| of a block is a whole
+number of words (\std{6.3.8}).
+
+\subsection*{Block types}
+
+A block type is declared with \code|TYPE| \emph{name} \code|BLOCK| and
+a body like that of a block (\std{2.2}). A block declared with a type
+name can have an initial value for the whole block (\st{block preset}):
+a list with a value for each item and a parenthesized list for each
+table and each contained block, in the order of the declarations
+(\std{2.1.6}):
+
+\program{ch07/blocktype}
+
+As with tables, two blocks of the same type have components with the
+same names, so the components of a block declared with a type name can
+be reached only through a pointer (\std{2.1.4}). A block type cannot
+contain constants. Blocks that are shared between modules, with
+\code|DEF| and \code|REF|, are the subject of Chapter~11.
+
+\section{Overlays}\label{sec-tab-overlay}
+
+An \code|OVERLAY| declaration controls where data is placed in storage
+(\std{2.6}). It can say three things: that data objects are allocated in
+a given order, that some share the storage of others, and that they are
+allocated at an absolute address. Its elements are the names of items,
+tables and blocks, and \term{spacers} \code|W| $n$, which skip $n$
+words. Within a list separated by commas, the elements are allocated in
+the order in which they are written. A colon overlays the storage of the
+list on its left with the storage of the list on its right:
+
+\program{ch07/overlay}
+
+\code|HISTOGRAM| shares the storage of \code|SAMPLES|, which makes sense
+if a program first collects samples and then, no longer needing them,
+counts them into the histogram. This is storage aliasing in the manner
+of a C \code|union| or a Fortran \code|EQUIVALENCE|. The second overlay
+places \code|PEAK|, then two unused words, then \code|SPARE'A|.
+Parentheses can group an overlay expression within another one.
+
+\code|OVERLAY POS(|$a$\code|): |\ldots\ allocates the data beginning at
+the address $a$; the meaning of the address is implementation- and
+machine-dependent (\std{2.6}). The rules (\std{2.6}):
+\begin{itemize}
+\item All names must be declared before the overlay, in the same scope,
+  and all must have the same storage duration; with an absolute address,
+  all must be static.
+\item An overlay may not give an object more than one location, and it
+  cannot name formal parameters or constants.
+\item An overlay outside of a block cannot name data inside a block. An
+  overlay inside a block can name only data of that block, not of nested
+  blocks, and cannot have an absolute address. A block with
+  \code|!ORDER| cannot contain an overlay.
+\end{itemize}
+
+\begin{pitfall}
+The standard says that overlaid objects share storage, and nothing
+about what one object holds after a value has been stored into the
+other. That depends on the representations of the values and on how
+the objects are placed in their words, which are implementation-dependent.
+Where a program needs the bits of a value, \code|REP| and the
+conversions of Chapter~6 are the defined way. A program that reads
+through one name what it wrote through another depends on its
+implementation.
+\end{pitfall}
+
+\section{A complete program}\label{sec-tab-program}
+
+The following program evaluates a log of sensor readings. It uses a
+table of records with an initial value for the entries, tables indexed
+by an enumeration, a tight table of flags, a copy of a whole table, and
+assignments of entries:
+
+\example{ch07/survey}
+
+The loop visits the eight entries of \code|LOG|. For the valid ones, it
+adds the reading to the total of its sensor, indexed by the enumerator
+in \code|SOURCE(I)|, and keeps the entry with the largest reading in
+the record \code|BEST|. \code|BEST = LOG(I);| copies a whole entry,
+which is legal because \code|BEST| has the structure of an entry of
+\code|LOG|. \code|SAVED = LOG;| copies the whole table before the loop,
+so the correction at the end changes \code|LOG| but not \code|SAVED|.
+Every value shown follows from the standard alone; the layout of the
+tables, which the compiler chooses, plays no part in them.
+
+\section{Summary}\label{sec-tab-summary}
+
+\begin{center}
+\begin{tabular}{L{0.3\textwidth}L{0.3\textwidth}L{0.3\textwidth}}
+\toprule
+J73 & Meaning & Closest equivalent today \\
+\midrule
+\code|TABLE TT(1:9); BEGIN ...| & array of records & array of structs \\
+\code|TABLE RR; BEGIN ...| & a single record & a struct variable \\
+\code|TABLE AA(0:9) U 8;| & array of a scalar type & \code|uint8_t aa[10]| \\
+\code|XX(3)| & field \code|XX| of entry 3 & \code|tt[3].xx| \\
+\code|PARALLEL| & words of all entries grouped & struct of arrays \\
+\code|N|, \code|M|, \code|D| & packing within an entry & packed structs \\
+\code|T|, \code|T 4| & several entries per word & bit arrays \\
+\code|W 2|, \code|POS(3,0)| & explicit word and bit positions & bit fields with a defined layout \\
+\code|V| & one word per entry & a word buffer with records of varying length \\
+\code|!ORDER| & declared order of items & \code|repr(C)| field order \\
+\code|LIKE| & record extension & base struct as first member \\
+\code|*| dimension & any number of entries & slice, open array \\
+\code|BLOCK| & contiguous group of data & Fortran \code|COMMON| \\
+\code|OVERLAY| & shared or placed storage & \code|union|, \code|EQUIVALENCE| \\
+\bottomrule
+\end{tabular}
+\end{center}

@@ -1,0 +1,16 @@
+START PROGRAM COMPARE;
+BEGIN
+  ITEM SHORTNAME C 2 = 'AB';
+  ITEM LONGNAME  C 4 = 'AB  ';
+  ITEM NARROW    B 2 = 1B'01';
+  ITEM WIDE      B 4 = 1B'0001';
+  ITEM MINUSONE  S 15 = -1;
+  ITEM PLUSONE   U 15 = 1;
+  ITEM SAMENAME  B;
+  ITEM SAMEBITS  B;
+  ITEM ORDERED   B;
+  SAMENAME = (SHORTNAME = LONGNAME);   "'AB' is padded to 'AB  '"
+  SAMEBITS = (NARROW = WIDE);          "01 is padded to 0001"
+  ORDERED  = (MINUSONE < PLUSONE);     "signed against unsigned"
+END
+TERM

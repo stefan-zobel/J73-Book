@@ -1,0 +1,5 @@
+FIXES       = 1
+MODE        = V(INERTIAL)
+WP'NORTH(1) = 250
+LAST'ERROR  = 0
+ERROR'COUNT = 1

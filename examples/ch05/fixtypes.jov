@@ -1,0 +1,20 @@
+START PROGRAM FIXTYPES;
+BEGIN
+  ITEM TIME    A 10,5 = 12.5;
+  ITEM DT      A 10,5 = 0.125;
+  ITEM DIST    A 10,-2 = 324.0;
+  ITEM COUNT   U 15 = 4;
+  ITEM TOTAL   A 10,5;
+  ITEM MIXED   A 10,5;
+  ITEM SCALED  A 10,5;
+  ITEM SHARE   A 10,5;
+  ITEM PRODUCT A 10,5;
+  ITEM RATIO   A 10,5;
+  TOTAL   = TIME + DT;                "A 10,5"
+  MIXED   = TIME + DIST;              "A 10,5: fraction MAX(5,-2)"
+  SCALED  = 6 * TIME;                 "A 10,5: integer times fixed"
+  SHARE   = TIME / COUNT;             "A 10,5: fixed by integer"
+  PRODUCT = (* A 10,5 *)(DT * TIME);  "DT * TIME is A 20,10"
+  RATIO   = (* A 10,5 *)(TIME / DT);  "only inside a conversion"
+END
+TERM

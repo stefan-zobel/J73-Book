@@ -1,0 +1,6 @@
+RANGE(1)    = 1200
+BEARING(1)  = 45
+FRIENDLY(1) = TRUE
+RANGE(2)    = 1500
+ORIGIN'X    = 10
+ORIGIN'Y    = -3

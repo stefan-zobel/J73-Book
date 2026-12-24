@@ -1,0 +1,22 @@
+START PROGRAM ROOMS;
+BEGIN
+  TYPE DIMENSIONS TABLE;
+    BEGIN
+    ITEM HEIGHT U 10;
+    ITEM WIDTH U 10;
+    END
+  TABLE ROOM DIMENSIONS = 3, 4;
+  TABLE HALL DIMENSIONS = 3, 12;
+  TABLE FLOORS(1:3) DIMENSIONS;    "three entries of type DIMENSIONS"
+  ITEM PD P DIMENSIONS;
+  ITEM ROOMAREA U 10;
+  ITEM HALLAREA U 10;
+  PD = LOC(ROOM);
+  ROOMAREA = HEIGHT @ PD * WIDTH @ PD;
+  PD = LOC(HALL);
+  HALLAREA = HEIGHT @ PD * WIDTH @ PD;
+  PD = LOC(FLOORS(2));             "a pointer to one entry"
+  @PD = @(LOC(HALL));              "copies the whole record"
+  WIDTH @ PD = WIDTH @ PD + 1;
+END
+TERM

@@ -1,0 +1,8 @@
+TYPE FEET S 15;
+TYPE METERS S 15;
+ITEM ALT FEET;
+ITEM DEPTH METERS;
+ITEM HEIGHT S 15;
+...
+ALT = DEPTH;          "legal: FEET and METERS are both S 15"
+HEIGHT = ALT;         "legal: the same type"

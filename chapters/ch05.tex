@@ -1,0 +1,626 @@
+\chapter{Expressions}\label{ch-expr}
+
+An expression (\st{formula}) computes a value. The operators of J73 will
+look familiar to anyone who knows Fortran, Pascal or C: arithmetic,
+logic and comparison, with the usual precedence. What sets J73 apart is
+how exactly the standard fixes the \emph{type} of every result: the size
+of an integer sum, the scale and fraction of a fixed-point product, the
+length of a bit string. Most of this chapter is about these rules. It
+also says which expressions the compiler evaluates itself, what happens
+when a result does not fit, and how little the standard promises about
+the order of evaluation.
+
+\section{Kinds of expressions}\label{sec-expr-kinds}
+
+Every expression has a type, that is, a kind and type parameters
+(\std{5.0}), and the standard classifies expressions by the kind of their
+value. Only four kinds have operators that compute values of their own
+kind; comparisons, which yield a Boolean, form a fifth group:
+
+\begin{center}
+\begin{tabular}{L{0.2\textwidth}L{0.3\textwidth}L{0.4\textwidth}}
+\toprule
+Kind & Operators & Type of the result \\
+\midrule
+integer & \code|+ - * / MOD **| & signed integer, size from the operands \\
+floating point & \code|+ - * / **| & precision of the most precise operand \\
+fixed point & \code|+ - * /| & scale and fraction from the operands \\
+bit string & \code|NOT AND OR XOR EQV| & length of the longest operand \\
+comparison & \code|= <> < > <= >=| & \code|B 1| \\
+character, enumeration, pointer, table & none & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The operands of an operator belong to the same kind. The syntax allows
+only a few mixtures, all of them numeric: the product of an integer and a
+fixed-point value, a fixed-point value divided by an integer, a floating-point value
+raised to an integer power, and, inside a conversion, an integer divided
+by a fixed-point value (\std{5.1.2}, \std{5.1.3}). Everything else needs
+an explicit conversion (Chapter~6). If \code|COUNT| is an integer,
+\code|COUNT + 1.5| is an error, since a real literal is never converted
+to an integer (\std{8.3.1}).
+
+No arithmetic or logical operator yields a character string, an
+enumeration value, a pointer or a table (\std{5.3}--\std{5.6}); there is not even a concatenation of
+strings. Apart from tables, values of these kinds can be compared.
+
+The rules of this chapter compute the type of an expression from the
+types of its operands alone; the variable that receives the value plays
+no part. The two exceptions are real literals, which take their type from
+the context (Section~\ref{sec-floating}), and enumerators that belong to
+several types (Section~\ref{sec-status}).
+
+\section{Operators and precedence}\label{sec-expr-prec}
+
+The standard defines the precedence of the operators by its syntax and
+summarizes it in a table (\std{8.2.3}). An operator of a higher level is
+combined with its operands before one of a lower level:
+
+\begin{center}
+\begin{tabular}{cl}
+\toprule
+Level & Operators \\
+\midrule
+6 & \code|@|, subscripts, function calls \\
+5 & \code|**| \\
+4 & \code|*|, \code|/|, \code|MOD| \\
+3 & \code|+|, \code|-| \\
+2 & \code|=|, \code|<>|, \code|<|, \code|>|, \code|<=|, \code|>=| \\
+1 & \code|NOT|, \code|AND|, \code|OR|, \code|EQV|, \code|XOR| \\
+0 & assignment \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Unlike C and Pascal, J73 puts all logical operators, \code|NOT|
+included, on one level. The syntax behind the table has consequences
+that the table does not show:
+
+\begin{itemize}
+\item A prefix sign can stand only at the beginning of an expression or
+  of a parenthesized part (\std{5.1.1}). \code|AA * -BB| is an error; it
+  must be written \code|AA * (-BB)|. The sign applies to the whole first
+  term: \code|-AA ** 2| means \code|-(AA ** 2)|, and \code|-AA * BB|
+  means \code|-(AA * BB)|.
+\item The right operand of \code|**| is a single operand, so a negative
+  or compound power needs parentheses: \code|XX ** (-1)|,
+  \code|XX ** (NN + 1)|. The syntax groups \code|AA ** BB ** CC| as
+  \code|(AA ** BB) ** CC|, unlike Fortran and Python; but see
+  Section~\ref{sec-expr-order} before relying on it.
+\item \code|NOT| applies to a single operand and cannot be followed by
+  another logical operator: \code|NOT AA AND BB| and \code|AA AND NOT BB|
+  are errors (\std{5.2}). Write \code|(NOT AA) AND BB| or
+  \code|AA AND (NOT BB)|.
+\item Different logical operators cannot be mixed without parentheses:
+  \code|AA AND BB OR CC| is an error, \code|(AA AND BB) OR CC| is
+  correct, as in Ada. A chain of the same operator, \code|AA AND BB AND CC|, needs
+  none.
+\item Comparisons bind more tightly than logical operators, so
+  \code|COUNT > 0 AND COUNT < 10| needs no parentheses.
+\end{itemize}
+
+The same sign \code|=| serves for assignment and for comparison. In
+\code|LATE = NOW > V(CLIMB);| the first sign is the assignment.
+Parentheses make a comparison stand out when it is assigned, as in
+\code|SAME = (AA = BB);|.
+
+\section{Integer arithmetic}\label{sec-expr-int}
+
+The integer operators are \code|+|, \code|-|, \code|*|, \code|/|,
+\code|MOD| and \code|**| (\std{5.1.1}). Their operands are signed or
+unsigned integers of any size, in any mixture.
+
+\subsection*{The type of the result}
+
+The result of an integer operator is always \emph{signed}, and its size
+follows from the sizes of the operands, never from their values. Let $n$
+be the larger of the two operand sizes. The standard gives the result the
+type \code|S| $N-1$, where $N$ is the number of bits the implementation
+actually supplies, sign included, for a signed variable of size $n$
+(\std{5.1.1}). In terms of the implementation parameters
+(Section~\ref{sec-implparams}) that is \code|S IMPLINTSIZE(|$n$\code|)|.
+A prefix sign follows the same rule with the size of its single operand,
+so even \code|+COUNT| turns a \code|U 15| into a signed value.
+
+The size of an operand is the declared size of a variable, constant or
+function result, the size a conversion names, or, for an expression, the
+size of its type by this rule. For an integer literal $v$ it is
+\code|IMPLINTSIZE(MINSIZE(|$v$\code|))| (Section~\ref{sec-integers}), and
+an integer implementation parameter counts like a literal with its value
+(\std{1.4}). With the declarations
+\begin{lstlisting}
+ITEM BALANCE S 10;
+ITEM PROFITS U 15;
+ITEM VOLUME  U 20;
+\end{lstlisting}
+the rule gives:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Expression & Larger size $n$ & Type \\
+\midrule
+\code|BALANCE + PROFITS| & 15 & \code|S IMPLINTSIZE(15)| \\
+\code|BALANCE * VOLUME| & 20 & \code|S IMPLINTSIZE(20)| \\
+\code|PROFITS - VOLUME| & 20 & \code|S IMPLINTSIZE(20)| \\
+\code|-BALANCE| & 10 & \code|S IMPLINTSIZE(10)| \\
+\code|PROFITS / 3| & larger of 15 and \code|IMPLINTSIZE(2)| &
+  \code|S IMPLINTSIZE(|$n$\code|)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The rule is the J73 counterpart of the integer promotions of C:
+arithmetic takes place in the implemented size of the larger operand.
+Unlike C, J73 has no unsigned arithmetic. The difference of two unsigned
+values is signed and may be negative, and the standard defines no
+wrap-around.
+
+\begin{machinenote}
+The size of every integer result depends on \code|IMPLINTSIZE|. The
+standard guarantees only that \code|IMPLINTSIZE(|$n$\code|)| is at least
+$n$, since a signed variable of size $n$ gets at least $n+1$ bits
+(\std{2.1.1.1}). A result is therefore guaranteed to hold the values up to
+\code|MAXINT(|$n$\code|)| $=2^n-1$ and no more. The examples of this
+chapter give the operands of their larger computations the size 15, which
+guarantees intermediate results up to 32767 on every implementation.
+\end{machinenote}
+
+\begin{pitfall}
+The result is signed but not wider than the larger operand, so the sum
+of two unsigned values can overflow although each of them fits: two
+\code|U 15| operands give \code|S IMPLINTSIZE(15)|. If
+\code|IMPLINTSIZE(15)| is 15, then \code|30000 + 30000| exceeds
+\code|MAXINT(15)| $=32767$.
+\end{pitfall}
+
+\begin{pitfall}
+The variable that receives the result does not widen the computation.
+With \code|COUNT| of type \code|U 15| and \code|TICKS| of type
+\code|S 31|, \code|TICKS = COUNT * 1000;| computes the product in the
+size given by \code|COUNT| and the literal, and the product can overflow
+before it is assigned. Converting one operand widens the computation
+(\std{7.0}):
+\begin{lstlisting}
+TICKS = (* S 31 *)(COUNT) * 1000;    "computed in at least S 31"
+\end{lstlisting}
+\end{pitfall}
+
+\subsection*{Division and remainder}
+
+Integer division truncates toward zero. The standard defines it exactly
+(\std{5.1.1}): let $q$ be the greatest integer not exceeding
+$|a/b|$; then $a/b$ is 0 if $a$ is zero, $q$ if $a$ and $b$ have the same
+sign, and $-q$ otherwise. \code|MOD| is defined from it:
+$a$~\code|MOD|~$b$ is $a - (a/b)\cdot b$. The remainder is therefore zero
+or has the sign of the dividend:
+
+\example{ch05/intdiv}
+
+This is the division of C99, Java and Rust, and \code|MOD| is the
+\code|%| of these languages and the \code|rem| of Ada. It is \emph{not}
+the \code|mod| of Ada or the \code|%| of Python, whose results take the
+sign of the divisor. The divisor of \code|/| and \code|MOD| must not be
+zero. A rounding mode in a conversion does not change the division
+either: \code|RR| is 3, not 4, because the integer division is complete
+before the conversion sees its value (\std{5.1.1}, Note).
+
+\subsection*{Exponentiation}
+
+An integer raised to a positive integer power has the value that
+repeated multiplication gives; to the power zero it is 1, even for a base
+of zero (\std{5.1.1}). A negative power gives
+$1/(\mathit{base}^{|\mathit{power}|})$ in integer division, which is 0
+whenever the base is 2 or more in absolute value: \code|E3| in the
+example is 0. The result
+type follows the general rule for two operands, which matters because
+powers grow fast. The constant expression \code|2 ** 20| has two literal
+operands of sizes \code|IMPLINTSIZE(2)| and \code|IMPLINTSIZE(5)|, and the
+standard does not promise that $2^{20}$ fits into that type;
+\code|(* S 31 *)(2) ** 20| has a type of at least \code|S 31|, and the
+value fits.
+
+\section{Floating-point arithmetic}\label{sec-expr-float}
+
+The floating-point operators are \code|+|, \code|-|, \code|*|, \code|/|
+and \code|**|; there is no \code|MOD| (\std{5.1.2}). The precision of the
+result is that of the most precise floating-point operand. With
+\code|ITEM XX F 20;|, \code|ITEM YY F 36;| and \code|ITEM NN S 15;|:
+
+\begin{center}
+\begin{tabular}{lL{0.6\textwidth}}
+\toprule
+Expression & Type \\
+\midrule
+\code|XX + YY| & \code|F 36| \\
+\code|XX * 0.5| & \code|F 20|: the literal takes the type of \code|XX| \\
+\code|YY ** NN| & \code|F 36|: an integer power is not a floating-point operand \\
+\code|XX ** YY| & \code|F 36|; \code|XX| must not be negative \\
+\code|XX + F(NN)| & the larger of 20 and \code|FLOATPRECISION|, the precision of \code|F(NN)| \\
+\code|XX + NN| & error: an integer operand \\
+\code|NN ** XX| & error: an integer base with a floating-point power \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A floating-point value can be raised to a floating-point power only if
+it is not negative. Raised to an integer power, a negative base is
+allowed: the result is $-(|x|^k)$ for an odd power $k$ and $|x|^k$
+otherwise (\std{5.1.2}). So \code|XX ** 2| is allowed for every
+\code|XX|, but \code|XX ** 2.0|, in which the literal becomes an
+\code|F 20|, requires \code|XX| to be non-negative. An integer cannot be
+raised to a floating-point power at all; one of the operands must be
+converted.
+
+How an exact result is approximated to the implemented precision is up
+to the implementation, and the rounding modes of the operands play no
+part (\std{5.1.2}, Note). The mode of a variable takes effect only when
+a value is assigned to it (\std{4.1}). A floating-point result can be
+assigned without a conversion only to a variable of the same or a greater
+precision (\std{7.0}); \code|XX = XX + YY;| needs
+\code|XX = (* F 20 *)(XX + YY);|. In such a conversion, the operand is
+computed by the ordinary rules first and then converted (\std{5.1.2}).
+
+\begin{machinenote}
+A floating-point result must lie between \code|FLOATUNDERFLOW(|$i$\code|)|
+and \code|MAXFLOAT(|$i$\code|)|, or between \code|MINFLOAT(|$i$\code|)|
+and \code|-FLOATUNDERFLOW(|$i$\code|)|, or be zero, where $i$ is the
+implemented precision \code|IMPLFLOATPRECISION(|$p$\code|)| of the
+result's precision $p$ (\std{5.1.2}). The standard does not say what
+becomes of a nonzero result too close to zero to be represented: whether
+its approximation may be zero, which the rule admits, or whether it
+violates the rule as an overflow does. There are no infinities and no
+``not a number'' (\std{2.1.1.2}).
+\end{machinenote}
+
+\section{Fixed-point arithmetic}\label{sec-expr-fixed}
+
+The fixed-point operators are \code|+|, \code|-|, \code|*| and \code|/|;
+\code|MOD| and \code|**| are not defined for fixed point (\std{5.1.3}).
+The standard chooses the result types so that results are, in general,
+exact. For a type \code|A| $s,f$ the \emph{precision} $p$ is $s+f$
+(Section~\ref{sec-fixed}). In the following table, $s_1, f_1, p_1$ belong
+to the left operand, $s_2, f_2, p_2$ to the right one, and $X$, $Y$ are
+fixed-point operands, $N$ an integer:
+
+\begin{center}
+\begin{tabular}{L{0.22\textwidth}lll}
+\toprule
+Expression & Scale & Fraction & Precision \\
+\midrule
+$X + Y$, $X - Y$ & $s_1 = s_2$ & $\max(f_1, f_2)$ & $\max(p_1, p_2)$ \\
+$N * X$, $X * N$ & that of $X$ & that of $X$ & that of $X$ \\
+$X * Y$ & $s_1 + s_2$ & $f_1 + f_2$ & $p_1 + p_2$ \\
+$X / N$ & that of $X$ & that of $X$ & that of $X$ \\
+$X / Y$, $N / X$ & \multicolumn{3}{l}{exact; only as the operand of a conversion} \\
+$+X$, $-X$ & that of $X$ & that of $X$ & that of $X$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In every line the precision is again the sum of scale and fraction, as
+for any fixed-point type. Five rules go with the table (\std{5.1.3}):
+
+\begin{itemize}
+\item The operands of \code|+| and \code|-| must have \emph{the same
+  scale}. They are not converted implicitly; one of them must be
+  converted explicitly to the scale of the other.
+\item Outside a conversion, an integer can only be a factor of \code|*|
+  or the divisor of \code|/|. For a fixed-point \code|TIME|,
+  \code|TIME + 1| is an error and \code|TIME + 1.0| is not: the real
+  literal takes the type of \code|TIME| (\std{8.3.1}).
+\item A fixed-point value divided by an integer keeps its type, and the
+  quotient is truncated toward zero.
+\item A product whose precision exceeds \code|MAXFIXEDPRECISION|, or whose
+  scale lies outside $-127$ to $127$, must be converted explicitly to a
+  legal type.
+\item The quotient of two fixed-point values, or of an integer and a
+  fixed-point value, is exact and must always be converted to a type
+  that the programmer chooses. The syntax allows such a quotient only as
+  the operand of a conversion, as in \code|(* A 10,5 *)(TIME / DT)|.
+\end{itemize}
+
+The following program applies each rule once. Each variable has exactly
+the type of the expression assigned to it, or the type of the conversion:
+
+\example{ch05/fixtypes}
+
+\code|TIME + DIST| is legal, since both scales are 10; the result has
+the larger fraction, 5. The product \code|DT * TIME| has scale 20,
+fraction 10 and precision 30, and could not be assigned to
+\code|PRODUCT| without the conversion, because a fixed-point value is
+converted implicitly only to a type whose scale and fraction are both at
+least as large (\std{7.0}). The values are fully determined: all of them
+are multiples of $2^{-5}$ within the range of \code|A 10,5|, and an
+implementation must represent such values exactly whatever precision it
+implements (\std{2.1.1.3}). The value of \code|DIST| was chosen with the
+same care: \code|A 10,-2| guarantees only multiples of 4.
+
+In a conversion, the operator in the operand is evaluated exactly, and
+the mathematical result is converted to the type of the conversion
+(\std{5.1.3}), with the rounding mode the conversion names (\std{7.0}).
+So \code|(* A,R 10,5 *)(TIME / 3)| rounds the exact quotient, whereas
+\code|TIME / 3| on its own truncates toward zero. Integer division
+behaves the other way round, as the previous section showed: a conversion
+does not change it.
+
+\begin{machinenote}
+The value of a result that is not a multiple of $2^{-f}$ depends on the
+implementation. \code|TIME / 3| is truncated toward zero at the precision
+the implementation provides for \code|A 10,5|, which
+\code|IMPLFIXEDPRECISION(10,5)| gives; this parameter determines the
+accuracy of all fixed-point results (\std{1.4}). A result must lie in the
+range of that implemented precision (\std{5.1.3}), except for the operand
+of a conversion.
+\end{machinenote}
+
+\begin{pitfall}
+The product of two fixed-point values has the sums of their scales and
+fractions, so \code|TIME = DT * TIME;| is an error; the program must say
+which bits of the product it keeps, as \code|PRODUCT| above does---by
+type, where a DSP programmer would shift by hand. A real
+literal does not help: in \code|TIME * 0.5| the literal becomes an
+\code|A 10,5|, and the product an \code|A 20,10|. \code|TIME / 2| keeps
+the type \code|A 10,5|.
+\end{pitfall}
+
+\section{Bit strings and conditions}\label{sec-expr-bit}
+
+The bit operators work bit by bit (\std{5.2}): \code|NOT| complements
+each bit of its single operand, \code|AND|, \code|OR| and \code|XOR|
+(exclusive or) have their usual meanings, and \code|EQV| (equivalence),
+the complement of \code|XOR|, gives 1 where the operands agree. The
+operands may have different lengths. The result has the length of the
+longest operand, and shorter operands are
+padded with zeros on the left (\std{5.2}):
+
+\example{ch05/bitops}
+
+The padding happens before the operation and takes part in it. With
+\code|EQV|, the two padded zeros of \code|FLAGS| agree with the two
+leading zeros of \code|MASK|, so \code|SAME| begins with \texttt{11}.
+\code|NOT FLAGS| complements three bits, and the assignment to the
+longer \code|WIDEINV| pads the result with zeros: \texttt{00101}, not
+\texttt{11101}. To complement in five bits, the operand must first be
+converted to \code|B 5|.
+
+\subsection*{Short-circuit evaluation}
+
+If both operands of a logical operator are one bit long and the left
+operand already determines the result, the right operand is not
+evaluated (\std{5.2}). That happens for \code|AND| with a false left
+operand and for \code|OR| with a true one; the result of \code|XOR| and
+\code|EQV| always depends on both operands. The right operand then need
+not satisfy rules that can only be checked by evaluating it, such as a
+nonzero divisor:
+\begin{lstlisting}
+IF DIVISOR <> 0 AND TOTAL / DIVISOR > 10;
+  BUSY = TRUE;
+\end{lstlisting}
+For longer bit strings, both operands are evaluated.
+
+\begin{pitfall}
+The rule speaks of \emph{the left operand}, but the default directive
+\code|!REARRANGE| allows the compiler to apply the commutative law
+(Section~\ref{sec-expr-order}), and the standard does not say how the
+two rules combine. A guard that must hold is safest written as a nested
+\code|IF|, whose order is beyond doubt.
+\end{pitfall}
+
+\subsection*{Conditions}
+
+A Boolean expression (\st{Boolean formula}) is a bit expression of
+length 1; its value is \code|TRUE| if the bit is 1 (\std{5.2.2}). The
+constructs that test a condition---\code|IF|, \code|WHILE|, the
+\code|WHILE| phrase of a \code|FOR| loop and the condition of the
+directive \code|!TRACE|---require such an expression, and a longer bit
+string is not converted to one there. With an 8-bit
+\code|FLAGS|, \code|IF FLAGS AND MASK;| is an error; the test must be
+written \code|IF (FLAGS AND MASK) <> 4B'00';| (Section~\ref{sec-bits}).
+
+\section{Comparisons}\label{sec-expr-rel}
+
+A comparison (\st{relational expression}) compares two values of the
+same kind and yields a \code|B 1| (\std{5.2.1}). The operators have their
+usual meanings, but not every kind admits all of them:
+
+\begin{center}
+\begin{tabular}{L{0.3\textwidth}lL{0.36\textwidth}}
+\toprule
+Operands & Operators & Compared by \\
+\midrule
+integers, signed and unsigned & all six & value \\
+floating point & all six & value \\
+fixed point & all six & value; a common type must exist \\
+character strings & all six & the collating sequence of the
+  implementation; the shorter string is padded with blanks \\
+enumerations of the same type & all six & representation \\
+bit strings & \code|=| \code|<>| & bits; the shorter string is padded
+  with zeros on the left \\
+pointers of the same type, or one untyped & all six & a
+  machine-dependent basis \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Tables cannot be compared, and the two operands must be of the same kind:
+an integer cannot be compared with a fixed-point value, and
+\code|COUNT > 2.5| with an integer \code|COUNT| is an error, for the same
+reason as \code|COUNT + 1.5|. Two fixed-point values can be compared only
+if there is a type to which both can be converted implicitly, that is, a
+legal type whose scale and fraction are at least as large as those of
+each operand. An \code|A 2,13| and an \code|A 10,5| need a type with
+scale 10 and fraction 13, of precision 23, so whether they can be compared
+depends on \code|MAXFIXEDPRECISION|.
+
+Integers are compared by value, whatever their signedness:
+
+\example{ch05/compare}
+
+A C programmer should note \code|ORDERED|: in C, \code|-1 < 1u| is false,
+because the signed operand is converted to unsigned. In J73 it is true.
+The shorter string and the shorter bit string are converted to the type
+of the longer one before the comparison (\std{5.2.1}), so a string equals
+the same string with trailing blanks.
+
+Enumerators compare by their representation; for a type with the default
+representation that is the order in which they are listed
+(\std{2.1.1.6}). If both operands are enumerators, at least one of them
+must belong to a single type, which then decides the other
+(\std{5.2.1}).
+
+\begin{pitfall}
+Only \code|=| and \code|<>| give the same answer for character strings on
+every implementation. The collating sequence is defined by each
+implementation (\std{8.1}); the standard does not say that \code|'A'|
+comes before \code|'B'|, or whether digits come before letters. Sorting
+or range checks on characters are machine-dependent.
+\end{pitfall}
+
+\section{Constant expressions}\label{sec-expr-const}
+
+A constant expression (\st{compile-time formula}) is an expression whose
+value the compiler computes (\std{5.0}). J73 requires one wherever a
+value must be known before the program runs: in the sizes, precisions,
+scales and fractions of types, in the lengths of bit and character
+strings, in the representations of enumerators, in the bounds of tables
+(Chapter~7), in the labels of \code|CASE| statements (Chapter~9), and in
+initial values, which are constant expressions or \code|LOC| calls
+(\std{2.1.6}). The compiler computes them with the ranges and precisions
+of the target machine, not with those of the machine it runs on.
+
+The values known at compile time are (\std{5.0}): literals and
+enumerators; implementation parameters; named constants
+(\code|CONSTANT ITEM|), except those of pointer type; conversions other
+than \code|REP| of known values; operators applied to known operands,
+except dereferencing, subscripting and assignment; and the built-in
+functions under conditions that Chapter~6 lists; \code|BITSIZE| of a
+scalar variable declared earlier, for example, is a constant.
+
+Not known at compile time are variables, even if they have an initial
+value; constant tables and their components; named constants of pointer
+type;
+\code|LOC| and \code|REP|; and anything computed by a statement:
+
+\program{ch05/consts}
+
+Here \code|NPAIRS| is 6, and \code|TOTAL| gets the type \code|U 14|, since
+\code|MINSIZE(12000)| is 14. A variable cannot take the place of a
+constant:
+\begin{lstlisting}
+ITEM BASE U 15 = 10;
+ITEM COPY U 15 = BASE;      "error: BASE is a variable"
+ITEM WIDTH B BASE;          "error"
+\end{lstlisting}
+An expression with one unknown operand is unknown as a whole, even if
+short-circuit evaluation would never look at that operand
+(\std{5.0}): \code|FALSE AND READY| is not a constant expression if
+\code|READY| is a variable.
+
+A value known at compile time can also be used at run time (\std{5.0}),
+so a named constant serves both purposes. A constant expression has the
+types of this chapter and can violate the same rules as any other, for
+example by dividing by zero or by leaving the range of its type. Here the
+compiler computes the values itself: the Foreword of the standard
+requires a compiler to detect compile-time errors, and \std{3.4} speaks
+of the error messages that compile-time evaluation produces.
+
+\section{Overflow and other errors}\label{sec-expr-overflow}
+
+Each kind of expression restricts the values of its results
+(\std{5.1.1}--\std{5.1.3}): an integer result of size $n$ must lie
+between \code|MININT(|$n$\code|)| and \code|MAXINT(|$n$\code|)|, a
+fixed-point result in the range of its implemented precision (except as
+the operand of a conversion), and a floating-point result in the ranges
+of Section~\ref{sec-expr-float}. A divisor must not be zero, a negative
+floating-point value must not be raised to a floating-point power, and a
+conversion, explicit or implicit, must produce a value in the range of
+its target type (\std{7.0}).
+These rules apply to every integer expression, including the parts of a
+larger one: \code|(AA + BB) - CC| is wrong if \code|AA + BB| overflows,
+even if the final result would fit.
+
+The standard defines no result for a violation. It requires a compiler
+to detect compile-time errors, but not to generate code for checks at
+run time (Foreword). At run time, a violation is a
+program error whose consequences, in the words the standard uses for a
+loop variable stepped past its range, are implementation-dependent
+(\std{4.2}, Notes). In today's terms, J73 integer arithmetic promises
+neither to wrap around like \code|unsigned| in C or like Java's
+\code|int|, nor to trap like Ada's \code|Constraint_Error|; an overflow is closest
+to undefined behavior in C, except in a constant expression, where the
+compiler itself computes the value (Section~\ref{sec-expr-const}).
+
+The value of a variable that has not yet been given one is undefined as
+well (\std{2.1}). Only static variables can have initial values; the
+directive \code|!INITIALIZE| presets static variables that have none to
+zero bits (\std{9.10}, Chapter~12).
+
+\section{Order of evaluation}\label{sec-expr-order}
+
+Precedence and parentheses decide which operands each operator combines.
+Within one precedence level, two directives give two choices
+(\std{8.2.3}, \std{9.9}). Under \code|!LEFTRIGHT|, operators of the same
+level are evaluated from left to right. Under \code|!REARRANGE|, the
+order is implementation-dependent: the compiler may rearrange the
+expression, for instance by the associative and commutative laws, as
+long as it respects parentheses and precedence.
+\code|!REARRANGE| is in effect at the beginning of every module. A
+directive holds to the end of the current scope or until the other one
+appears; it can be written, for example, directly after a \code|BEGIN|.
+
+For exact arithmetic the laws do not change the mathematical value, but
+they change the intermediate results, and with them overflow and
+rounding. \code|AA + BB - CC| may overflow in one order and not in
+another, and the floating-point sum \code|XX + YY + ZZ| may round
+differently. Integer division does not obey these laws, yet under
+\code|!REARRANGE| the order in which \code|*| and \code|/| are combined
+in \code|AA * BB / CC| is implementation-dependent (\std{8.2.3});
+\code|(AA * BB) / CC| fixes it. The examples of this chapter use
+parentheses wherever an expected value depends on the grouping, as in
+\code|(DD ** TT) ** 2| above.
+
+Beyond this, the standard fixes the order of evaluation in only a few
+places. An assignment evaluates the expression first and then the target
+variables from left to right (\std{4.1}); a \code|FOR| loop follows a
+fixed sequence of steps (\std{4.2}, Chapter~9); short-circuit evaluation
+skips the right operand of a one-bit \code|AND| or \code|OR| as described
+above. The order in which the arguments of a call are evaluated is
+unspecified (\std{3.3}), and the standard says nothing about the order of
+the two operands of an operator. An expression that calls a function
+with side effects may therefore give different results on different
+compilers.
+
+\section{A complete program}\label{sec-expr-program}
+
+The following program averages eight readings of a 12-bit temperature
+sensor, converts the average to degrees with a fixed-point step of
+$1/16$ degree, and sets bits in an alarm word. Constant expressions give
+the variables their sizes, and every integer computation has an operand
+of size 15, so that every intermediate result fits its type on every
+implementation:
+
+\example{ch05/thermo}
+
+The readings are $1000 + 3n$ for $n = 1, \ldots, 8$, so \code|SUM| is
+8108. The division truncates 1013.5 to 1013, and \code|MOD| gives the
+remainder 4. \code|AVERAGE * STEP| multiplies an integer and a
+fixed-point value, so it has the type of \code|STEP|, \code|A 8,4|; its
+value $1013/16 = 63.3125$ is a multiple of $2^{-4}$ and therefore exact.
+\code|LIMIT / STEP| divides two fixed-point values and appears only inside
+a conversion; the exact quotient 1600 fits \code|A 12,3|. After the loop,
+\code|NN| holds 9, the value for which the test failed: a loop variable
+declared as a variable keeps the last value it received (\std{4.2}).
+\code|SUM| has the type \code|U 15|, since \code|MINSIZE(32760)| is 15,
+and \code|LEFTOVER| the type \code|U 3|.
+
+\code|HALF| is missing from the values on purpose. \code|DEGREES / 2| is
+$31.65625$, which is not a multiple of $2^{-4}$; the quotient is
+truncated toward zero at the implemented precision of \code|A 8,4|. The
+additional bits of an implemented precision lie to the right of the
+binary point (\std{2.1.1.3}), so the result is 31.625 if
+\code|IMPLFIXEDPRECISION(8,4)| is 12 and 31.65625 if it is 13 or more. Like every
+program, this one is also legal only on implementations whose limits
+admit its types, here \code|MAXINTSIZE| and \code|MAXFIXEDPRECISION| of
+at least 15 and \code|MAXBITS| of at least 8.

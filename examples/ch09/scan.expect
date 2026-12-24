@@ -1,0 +1,10 @@
+NN               = 9
+CLASS            = V(FAULT)
+SKIPPED          = 1
+ALARMS           = 3
+FAULTAT          = 9
+TALLY(V(LOW))    = 3
+TALLY(V(NORMAL)) = 2
+TALLY(V(HIGH))   = 2
+TALLY(V(FAULT))  = 1
+ALLCLEAR         = FALSE

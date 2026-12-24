@@ -1,0 +1,16 @@
+START PROGRAM NUMCONV;
+BEGIN
+  ITEM GAIN A 3,4 = 2.75;
+  ITEM COUNT S 15 = 7;
+  ITEM UP S 15;
+  ITEM DOWN S 15;
+  ITEM TOWARD S 15;
+  ITEM HALF S 15;
+  ITEM EXACT A 3,4;
+  UP = (* S,R 15 *)(GAIN);           "nearest integer"
+  DOWN = (* S,T 15 *)(-GAIN);        "toward minus infinity"
+  TOWARD = (* S,Z 15 *)(-GAIN);      "toward zero"
+  HALF = (* S,R 15 *)(COUNT / 2);    "the division comes first"
+  EXACT = (* A 3,4 *)(COUNT) / 2;    "convert first, then divide"
+END
+TERM

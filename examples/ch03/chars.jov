@@ -1,0 +1,9 @@
+START PROGRAM CHARS;
+BEGIN
+  ITEM CALLSIGN C 8;
+  ITEM INITIAL C;                  "C alone is C 1"
+  ITEM OWNER C 7 = 'PILOT''S';     "a prime is written twice"
+  CALLSIGN = 'EAGLE';
+  INITIAL = CALLSIGN;
+END
+TERM

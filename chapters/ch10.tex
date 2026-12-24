@@ -1,0 +1,425 @@
+\chapter{Procedures and functions}\label{ch-proc}
+
+J73 has two kinds of subroutines: procedures, which are called as
+statements, and functions, which are called in expressions and return a
+value. Three things will be unfamiliar to a programmer of today: how
+arguments are passed depends on the kind of data unless the program says
+otherwise, a function returns its value by assigning to its own name, and
+a caller can name a label to which a subroutine can escape, however deep
+the chain of calls below it. This chapter treats subroutines within one
+module; Chapter~\ref{ch-modules} shows how other modules call them.
+
+\section{Procedures and functions}\label{sec-proc-basics}
+
+A \term{subroutine} (\st{subroutine}, \std{3.0}) is either a
+\term{procedure}, invoked by a procedure call statement, or a
+\term{function}, invoked by a function call within an expression. Both
+are introduced by \code|PROC|; a type at the end of the heading, the type
+of the result, makes a subroutine a function (\std{3.2}):
+
+\example{ch10/gains}
+
+The heading only names the parameters. Their types are given by ordinary
+declarations at the beginning of the body, like those of local
+variables, and every parameter must be declared there (\std{3.3}). The
+body is a single statement or a \code|BEGIN|\,\ldots\,\code|END| block,
+and it must contain at least one statement that does something
+(\std{3.1}). When its last statement has been executed, the subroutine
+returns as if a \code|RETURN| had followed. A subroutine without
+parameters can be called by its name alone (\std{4.5}, \std{6.3}).
+
+Subroutines are defined in the program body, in the body of another
+subroutine, or at the module level. Within a body, the syntax prescribes
+the order: declarations, then statements, then the nested subroutines,
+just before the \code|END| (\std{1.2.3}, \std{3.1}). At the module level,
+subroutines follow the program body of a main module or the declarations
+of a library module (\std{1.2.2}). A subroutine can be called before its
+definition appears: the names of subroutines are exempt from the rule
+that a name must be declared before it is used (\std{2.0}).
+
+\section{Declarations and definitions}\label{sec-proc-decl}
+
+The text above consists of \term{subroutine definitions}, which contain
+the code. A \term{subroutine declaration} contains only the heading and
+the declarations of the parameters, like a prototype in C (\std{3.0}):
+\begin{lstlisting}
+PROC CLAMP(VALUE, LIMIT) S 15;
+  BEGIN
+    ITEM VALUE S 15;
+    ITEM LIMIT S 15;
+  END
+\end{lstlisting}
+The syntax allows exactly one declaration after the heading
+(\std{3.1}, \std{3.2}): several parameters are grouped by
+\code|BEGIN|\,\ldots\,\code|END|, and a subroutine without parameters
+needs a null declaration, written \code|;| or \code|BEGIN END|
+(\std{2.7}). The standard requires a declaration in a \code|REF|
+specification, for a subroutine defined in another module
+(Chapter~\ref{ch-modules}); for a parameter that is itself a subroutine
+(Section~\ref{sec-proc-subparams}); and when the subroutine has the name
+of a macro of an enclosing scope (\std{3.0}). It calls a declaration
+unnecessary for a subroutine that is invoked only in its own module and
+whose name is neither passed as a parameter nor the name of such a
+macro. The headings of declaration and definition must have identical
+attributes, including the result type, and their parameters must agree
+in number, type and order (\std{3.0}, \std{3.3}). The compiler checks
+this wherever the declaration is known in the scope of the definition
+(\std{3.0}). Whether the bindings \code|BYREF|, \code|BYVAL| and
+\code|BYRES| (Section~\ref{sec-proc-binding}) are among these attributes
+is not stated; they are written in the heading, and a declaration with
+the same bindings as the definition is correct under either reading.
+
+\section{Parameters}\label{sec-proc-params}
+
+A colon divides the parameter list into two parts (\std{3.3}). The names
+before it are \term{input parameters} (\st{formal input parameters}),
+which carry values into the subroutine. The names after it are
+\term{output parameters} (\st{formal output parameters}), which carry
+values in \emph{and} back to the caller: in-out parameters in today's
+terms. Either part can be empty, as in \code|PROC RESET(: COUNTER);|. A
+call writes its arguments (\st{actual parameters}) the same way, and the
+numbers of input and of output arguments must match the heading
+(\std{3.3}).
+
+An input parameter is read-only: it must not be used where its value
+could change, such as on the left of an assignment (\std{3.3}). An input
+argument can be any expression, a block, a label, or the name of a
+subroutine. An output argument must be a variable---a scalar, a table, a
+table entry or item, even a substring selected with \code|BIT| or
+\code|BYTE|---or a block (\std{4.5}, \std{6.1}).
+
+For a scalar parameter, the rules of implicit conversion apply
+(\std{3.3}): an integer argument can be passed to a parameter of any
+integer type if its value fits (\std{7.0}). For a table, the types must
+be equivalent, item by item and including the layout, though the item
+names may differ (\std{7.0}). A table parameter with the dimension
+\code|*| takes its number of elements from each argument, like a
+conformant array in Pascal or a slice in Rust. Its indices then run from
+0 to the number of elements minus one, whatever bounds the argument has,
+and \code|UBOUND| returns that upper limit (\std{2.1.2.1}, \std{6.3.9}).
+
+A parameter cannot be \code|STATIC|, have an initial value, be a
+constant, a type, \code|DEF| or \code|REF|, or appear in an
+\code|OVERLAY| (\std{3.3}). The order in which the arguments of a call
+are evaluated is unspecified (\std{3.3}).
+
+\section{How arguments are passed}\label{sec-proc-binding}
+
+For a data parameter, the standard defines four kinds of
+\term{binding} (\std{3.3}). With \term{reference} binding, parameter and
+argument are the same object. With \term{value-result} binding, the
+parameter is a separate object that receives the argument's value on
+entry and assigns its own value to the argument on a normal return; in
+between there is no connection. \term{Value} binding is the same without
+the assignment back, and \term{result} binding the same without the value
+on entry, which is undefined. The kind of data decides, unless the
+program says otherwise:
+
+\begin{center}
+\begin{tabular}{L{0.52\textwidth}L{0.36\textwidth}}
+\toprule
+Parameter & Binding (\std{3.3}) \\
+\midrule
+table, block, entry of a table that is not tight & reference \\
+input scalar, input entry of a tight table & value \\
+output scalar, output entry of a tight table & value-result \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A keyword before a parameter name in the heading overrides the rule.
+\code|BYREF| requires reference binding; if an argument cannot be passed
+by reference, such as a table item that is not suitably aligned, the
+compiler passes a temporary copy by reference and copies it back as
+appropriate. \code|BYVAL| forbids reference binding: the parameter is
+passed by value or value-result as appropriate (\std{3.3}), so an input
+table is passed as a copy, and an output table receives the argument's
+value on entry and assigns its value back on a normal return. \code|BYRES| requires result binding and is not
+allowed for input parameters. In the first example, \code|SCALED|
+received its value by value-result; the next one uses the other rules:
+
+\example{ch10/binding}
+
+\code|CLIP| changes the table in place: \code|READINGS| changes while
+\code|CLIP| runs. \code|NCLIPPED| is assigned to \code|CLIPPED| on return,
+and since it is declared \code|BYRES|, it does not receive the undefined
+value of \code|CLIPPED| on entry. An implementation may use other methods
+if it guarantees the same results in the parameters and in any side
+effects (\std{3.3}); the rules describe what a program observes, not
+necessarily the machine code.
+
+\begin{pitfall}
+Unless an \code|!INTERFERENCE| directive (\std{9.5}) says otherwise, the
+compiler may assume that a table or block parameter shares no storage
+with any argument, and that no argument shares storage with a variable
+that the subroutine uses directly (\std{3.3}). A call that passes the
+same table twice, or passes a variable that the subroutine also changes
+directly, can give results that differ between compilers.
+\end{pitfall}
+
+\begin{pitfall}
+For an output argument such as \code|TT(II)|, the standard does not say
+whether its place is determined at the call or on the return, when the
+value is assigned to it (\std{3.3}). A subroutine that changes \code|II|
+makes the result depend on the compiler.
+\end{pitfall}
+
+\begin{pitfall}
+An input table is the caller's table, passed by reference, and only the
+rule that an input parameter must not be changed protects it. Whether
+that rule covers the items of the table is not plain: a note in
+\std{3.3} says that the components of a parameter are not parameters
+themselves. A subroutine that changes a table should take it as an
+output parameter, as \code|CLIP| does.
+\end{pitfall}
+
+\section{Functions}\label{sec-proc-functions}
+
+The result of a function always has a scalar type (\std{3.2}); a table
+or a block must be returned through an output parameter. A function can
+have output parameters as well as a result, and so return several
+values. Within the body, the function's name is a variable that can only
+be assigned to, and the value last assigned to it when the function
+returns is the value of the call. As in Fortran and Pascal,
+\code|RETURN| has no operand (\std{4.6}). The name must have been
+assigned before the function returns; until then its value is undefined
+(\std{2.1}, \std{3.2}). The name cannot be passed as an output argument
+or declared again in the body (\std{3.2}).
+
+\begin{pitfall}
+In a formula, the function's name in its own body is a recursive call
+(\std{3.2}). In a function \code|TOTAL| without parameters,
+\code|TOTAL = TOTAL + SAMPLE(IX);| does not add to the
+result; it calls \code|TOTAL|. Accumulate in a local variable and assign
+it to the name at the end, as \code|SPREAD| does in
+Section~\ref{sec-proc-complete}.
+\end{pitfall}
+
+\section{Recursion and reentrancy}\label{sec-proc-rec}
+
+A subroutine that is called while a call of it is still active, directly
+or through others, must be declared \code|REC| (\std{3.1}):
+
+\program{ch10/factorial}
+
+\code|REC| and \code|RENT| (\st{subroutine attributes}; the 1980
+programming manual~\cite{manual} says \emph{use attribute}) follow the
+name in the heading. \code|REC| makes the compiler allocate the automatic
+data of the subroutine on each entry and release it on exit, so that
+every active call has its own local variables. Only \code|REC| requires
+this; otherwise automatic data need exist only while the subroutine runs
+(\std{2.1.5}). \code|STATIC| data exists once and is shared by all calls
+(\std{3.1}).
+
+\code|RENT| allows a subroutine to be executed concurrently ``in a
+concurrent processing environment''; a recursive subroutine is reentrant
+too (\std{3.1}). The standard itself defines no concurrent execution and
+leaves it to the implementation which \code|STATIC| data, if any,
+concurrent processes share (\std{2.1.5}). A subroutine must not be
+called recursively unless it is \code|REC|, nor reentrantly unless it is
+\code|REC| or \code|RENT| (\std{3.1}, \std{3.2}).
+
+\begin{pitfall}
+A compiler must detect the errors that can be found at compile time, but
+need not generate checks for run-time errors (Foreword of the standard).
+A recursion through a subroutine parameter or through another module may
+go unnoticed, and without \code|REC| its calls may share their local
+variables.
+\end{pitfall}
+
+\section{Leaving a subroutine}\label{sec-proc-leave}
+
+\code|RETURN|, or the end of the body, leaves the innermost subroutine
+only, assigns the value-result and result parameters to their
+arguments, and makes a function deliver its value (\std{4.6}). Two
+further ways out end a subroutine abnormally and continue in a caller.
+
+\subsection*{Label parameters}
+
+An input parameter can be a label (\st{statement name}), declared in the
+body with \code|LABEL| (\std{2.3}):
+
+\program{ch10/labelparm}
+
+A caller writes \code|CHECKED(READING, TOOLARGE : SAFE);| with a label
+\code|TOOLARGE| of its own. A \code|GOTO| to the parameter returns from
+\code|CHECKED| without assigning any value-result or result parameter and
+then jumps to \code|TOOLARGE| (\std{4.7}). The label must be one that a
+\code|GOTO| at the point of the call could name: not in an enclosing
+subroutine or another module, and not in a loop body unless the call is
+in the same loop (\std{4.2}, \std{4.5}, \std{4.7}). Since a \code|GOTO|
+cannot reach a label of an enclosing subroutine (\std{4.7}), label
+parameters are one way to get there.
+
+\subsection*{ABORT}
+
+A procedure call can end with an \term{abort phrase} (\st{abort phrase}):
+\code|ABORT| and a label. An \code|ABORT| statement passes control to the
+label of the most recently executed procedure call that has an abort
+phrase and is still active. All subroutine invocations in between are
+terminated, and their value-result parameters are not assigned
+(\std{4.10}). If no such call is active, \code|ABORT| acts as
+\code|STOP|. The handler is found dynamically, as for an exception, but
+nothing is passed to it, and it is a label, not a block:
+
+\example{ch10/abort}
+
+\code|CHECKSTEP| aborts at the third step; it and \code|RUNALL| are
+terminated, and execution continues at \code|TROUBLE|. The changes made
+to the table through its reference remain. The count, bound by
+value-result, is never assigned back, because \code|RUNALL| is one of
+the invocations that the \code|ABORT| terminates (\std{4.10}); so
+\code|DONE| keeps its value 0.
+Only a call of a user-defined procedure can have an abort phrase, not a
+function call or a call of a machine-specific procedure (\std{4.5},
+\std{6.3}).
+
+\begin{center}
+\begin{tabular}{L{0.27\textwidth}L{0.31\textwidth}L{0.32\textwidth}}
+\toprule
+Way out & value-result parameters & result parameters (\code|BYRES|) \\
+\midrule
+\code|RETURN|, end of body & assigned (\std{4.6}) & assigned (\std{4.6}) \\
+\code|GOTO| a label parameter & not assigned (\std{4.7}) & not assigned (\std{4.7}) \\
+\code|ABORT| & not assigned (\std{4.10}) & not stated by the standard \\
+\code|STOP| & not assigned (\std{4.9}) & not stated by the standard \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{pitfall}
+Changes made through reference parameters are not undone by an abnormal
+exit. A subroutine that aborts halfway through updating a table leaves a
+half-updated table, as \code|JOURNAL| shows.
+\end{pitfall}
+
+\section{Subroutines as parameters}\label{sec-proc-subparams}
+
+An input parameter can be a procedure or a function (\std{3.3}). It is
+declared in the body by a subroutine declaration with the parameter's
+name, and the argument is the name of a subroutine whose parameters and
+result type match that declaration exactly (\std{3.0}, \std{3.3}):
+
+\example{ch10/procparm}
+
+A call of \code|FN| calls the function passed, as if it had been called
+at the place where it was passed (\std{3.3}). A nested subroutine passed
+as an argument therefore uses the variables of the scope from which it
+was passed, as \code|SHIFTED| uses \code|OFFSET|. This is the procedure
+parameter of Pascal and Algol, or a closure that can be passed down but
+never stored: J73 has no variables that hold subroutines. \code|LOC| of a
+subroutine yields an untyped pointer with its address (\std{6.3.1}), but
+a call always names a subroutine or a subroutine parameter, never a
+pointer (\std{4.5}, \std{6.3}).
+
+The program body declares \code|SQUARE| and \code|SHIFTED| before passing
+them. The standard requires a declaration for the parameter \code|FN|
+(\std{3.0}); whether a subroutine passed as an argument needs one too is
+not quite clear, since \std{3.0} calls a declaration unnecessary for a
+subroutine used only in its module ``if its name is not passed as a
+parameter''. The example therefore declares both.
+
+\begin{pitfall}
+\std{3.3} requires that the parameter types and result types of the
+formal and the actual subroutine ``match exactly, as described in
+Section 3.0 constraints'', and \std{3.0} requires headings with
+``identical attributes''. Whether the parameter bindings count is not
+stated: they are written in the heading, but neither section names them.
+A subroutine passed with other bindings than the declaration of the
+parameter would change how the arguments of a call through the parameter
+are passed, for that call only, since such a call is treated as a call
+of the subroutine passed (\std{3.3}). Writing the same bindings in both
+headings is correct under either reading.
+\end{pitfall}
+
+\section{Nesting and scope}\label{sec-proc-scope}
+
+Subroutines can be nested to any depth, and each is a scope
+(\std{1.3.2}). A nested subroutine can use the names of all scopes around
+it---the local variables of the bodies that contain it, the names of its
+module and those imported from compools---unless it declares the same
+name itself. Names local to different subroutines do not clash, as the
+two parameters \code|VALUE| of the first example show. The name of a subroutine belongs to the scope in which it
+is defined or declared (\std{1.3.2}); its parameters are local to it
+(\std{3.3}). Where a subroutine is defined decides who can call it:
+\begin{itemize}
+\item nested in a body: that body and the scopes nested in it;
+\item at the module level without \code|DEF|: only its own module, like a
+  \code|static| function in C (\std{1.2.2});
+\item at the module level with \code|DEF|: other modules as well
+  (Chapter~\ref{ch-modules}). Only a subroutine at the module level can be
+  \code|DEF| (\std{1.2.2}).
+\end{itemize}
+Data declared in a subroutine is automatic unless declared
+\code|STATIC|, and only static data can have an initial value
+(\std{2.1.1}, \std{2.1.5}); the result of a function is automatic as
+well (\std{3.2}).
+
+\section{Inline subroutines}\label{sec-proc-inline}
+
+An \term{inline declaration} names subroutines whose bodies are to be
+inserted at each call instead of being called (\std{3.4}):
+\begin{lstlisting}
+INLINE CLAMP, AVG3;
+\end{lstlisting}
+It applies to the calls in the scope in which it appears, not to those
+in enclosing scopes. The meaning of the program stays the same, except
+that constant arguments can make expressions in the body computable at
+compile time, with errors reported as if those expressions had been
+written at the call. An inline subroutine must be defined in the same
+module, cannot contain nested subroutines, and cannot be expanded within
+its own expansion; a subroutine parameter cannot be inline (\std{3.4}).
+
+\section{Machine-specific subroutines and the outside world}\label{sec-proc-machine}
+
+An implementation may provide \term{machine-specific subroutines},
+procedures and functions that the compiler recognizes intrinsically
+(\std{3.5}). They cover operations the language does not provide. The
+standard names machine instructions whose meaning J73 cannot express,
+such as ``load status word'' or ``test condition code'', and operations
+that J73 could express but the machine performs directly, such as
+``sine'', ``matrix multiply'' or ``rotate length-32 bitstring''. They may
+be real subroutines or inline code. Their names belong to the system
+scope, so a program can declare the same names for its own purposes, and
+they are called like other subroutines (\std{1.3.2}, \std{3.5}). Which
+exist and what parameters they take is up to each implementation, which
+must specify the operation and the rules for each parameter (\std{3.5}).
+
+J73 has no input and output (Section~\ref{sec-no-io}), and \std{3.5}
+does not mention them. For reaching a device, the standard offers the
+following, all with effects that the implementation defines:
+machine-specific subroutines, if the implementation provides any for its
+devices; data at an absolute address, through an overlay declaration
+\code|OVERLAY POS(|\emph{address}\code|): |\emph{name}\code|;|, whose
+address is a constant expression with an implementation- and
+machine-dependent meaning and whose data must be static (\std{2.6});
+and the \code|!LINKAGE| directive, which marks a subroutine as not
+obeying the standard linkage conventions (\std{9.3}). Overlapping storage
+that the compiler cannot see must be announced with
+\code|!INTERFERENCE| (\std{9.5}). The standard says nothing about
+subroutines written in other languages: a \code|REF| declaration of a
+subroutine requires a \code|DEF| definition in a J73 library or main
+module (\std{2.5.2}). Other links to the environment are the value of
+\code|STOP| (\std{4.9}), the addresses of \code|DEF| labels, made
+available ``as linkage information'' (\std{2.5.1}), and the output of
+the \code|!TRACE| directive, noted ``in an implementation-dependent manner, for example on
+a symbolic output file'' (\std{9.4}).
+
+\section{A complete program}\label{sec-proc-complete}
+
+The following program smooths six samples with a three-point moving
+average and determines the range of the result. \code|FILTER| receives
+the samples by reference, a limit by value, and a label for a sample
+above the limit; the function \code|SPREAD| returns the range and,
+through a \code|BYRES| parameter, the smallest value:
+
+\example{ch10/smooth}
+
+Each inner value is the average of three neighbors, computed with
+integer division, which truncates toward zero (\std{5.1.1}); the
+third, for example, is $(18+30+27)/3 = 25$. No sample exceeds 500, so
+\code|FILTER| returns normally and \code|RESULT| keeps its initial
+value. A larger sample would have sent \code|FILTER| through
+\code|BADDATA| to \code|SPIKEFOUND|, skipping \code|SPREAD|. Inside
+\code|FILTER|, the indices of both tables run from 0 to 5, although the
+arguments have the bounds 1 and 6.

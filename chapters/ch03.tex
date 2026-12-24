@@ -1,0 +1,614 @@
+\chapter{Scalar types}\label{ch-scalars}
+
+The scalar types are the heart of J73. A C programmer chooses between
+\code|short|, \code|int| and \code|long| and hopes that they have the
+sizes the program needs; a J73 programmer writes down the sizes, and the
+compiler chooses the storage. This chapter introduces the seven kinds of
+scalar types---integers, floating-point and fixed-point numbers, bit
+strings, character strings, enumerations and pointers---together with
+their literals, and then shows how types are named, how constants are
+declared, and how a program asks the machine about itself.
+
+\section{Types and kinds of types}\label{sec-typeclasses}
+
+Every variable and every value in J73 has a \term{type}, which determines
+the values it can have and the operations that apply to it (\std{2.1}).
+The types fall into eight kinds (\st{type classes}): integer, floating,
+fixed, bit, character, status, pointer and table. The first seven are the
+\term{scalar types} of this chapter; tables, the arrays and records of
+J73, are the subject of Chapter~7.
+
+Within a kind, types differ in their \term{type parameters}
+(\st{attributes}): the size of an integer, the precision of a
+floating-point number, the length of a string. Each scalar type is
+written as a letter for its kind followed by its parameters:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Kind & Written & Example \\
+\midrule
+signed integer & \code|S| \emph{size} & \code|S 15| \\
+unsigned integer & \code|U| \emph{size} & \code|U 8| \\
+floating point & \code|F| \emph{precision} & \code|F 36| \\
+fixed point & \code|A| \emph{scale}\code|,|\emph{fraction} & \code|A 2,13| \\
+bit string & \code|B| \emph{length} & \code|B 16| \\
+character string & \code|C| \emph{length} & \code|C 8| \\
+enumeration & \code|STATUS (|\emph{values}\code|)| & \code|STATUS (V(ON), V(OFF))| \\
+pointer & \code|P| \emph{type} & \code|P COUNTER| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A scalar variable (\st{item}) is declared with \code|ITEM|, its name and
+its type, and optionally an initial value (\st{item preset}) after an
+equals sign:
+\begin{lstlisting}
+ITEM SPEED U 10;
+ITEM GAIN A 2,13 = 1.5;
+\end{lstlisting}
+Chapter~4 has the full story of declarations. Two rules are needed
+already: an initial value must be known when the program is compiled
+(the one exception, an address obtained with \code|LOC|, is a subject of
+Chapter~8), and only variables with static storage can have one: variables declared
+outside of subroutines, and variables declared \code|STATIC| inside them
+(\std{2.1.1}, \std{2.1.5}).
+
+\begin{machinenote}
+Variables declared with \code|ITEM| are allocated so that no two of them
+share a word (\std{2.1.1}): even a \code|B 1| or a \code|U 4| has a word
+to itself. Several small values can be packed into one word only in
+tables (Chapter~7).
+\end{machinenote}
+
+\section{Integers}\label{sec-integers}
+
+An integer type is signed (\code|S|) or unsigned (\code|U|), and its
+\term{size} is the number of bits its values need, \emph{not counting the
+sign} (\std{2.1.1.1}):
+
+\program{ch03/integers}
+
+A signed integer of size $n$ holds the values from \code|MININT(|$n$\code|)|
+to \code|MAXINT(|$n$\code|)|, an unsigned integer of size $n$ those from
+0 to \code|MAXINT(|$n$\code|)|. \code|MAXINT(|$n$\code|)| is $2^n-1$
+(Section~\ref{sec-machine}), so \code|U 4| holds 0 to 15 and \code|S 15|
+holds up to 32767, as a 16-bit \code|int16_t| in C does. The lower end of
+a signed type depends on how the implementation represents negative
+numbers: $-2^n$ in two's complement, $-(2^n-1)$ in one's complement or
+sign-magnitude. The size must
+be at least 1 and at most the implementation parameter
+\code|MAXINTSIZE|. If it is omitted, it is \code|INTPRECISION|.
+
+The size says how many bits the values \emph{need}. How many the compiler
+\emph{uses} is a second question, answered by the implementation
+parameter \code|IMPLINTSIZE|: \code|IMPLINTSIZE(|$n$\code|)| is the
+number of bits, again without the sign, that the implementation uses to
+represent a variable of size $n$. The standard requires only that a
+signed variable gets at least $n+1$ bits and an unsigned one at least $n$
+(\std{2.1.1.1}).
+
+\begin{machinenote}
+Which sizes an implementation actually provides is its own choice and is
+documented through \code|IMPLINTSIZE|. An implementation that stores
+integers only in whole words, for example, rounds every size up to a
+word or a multiple of a word, less the sign.
+\end{machinenote}
+
+The real benefit of the size is not the saving in storage but the
+documentation and the checking it gives. A size states the range of the
+values a variable is meant to hold, the compiler knows that range, and
+it computes the types of intermediate results from it, as Chapter~5
+shows.
+
+\subsection*{Integer literals}
+
+An integer literal is a sequence of decimal digits. It has no sign:
+in \code|-5|, the minus is an operator applied to the literal \code|5|.
+The type of an integer literal is a signed integer type whose size is
+the smallest that holds the value, rounded up to an implemented size
+(\std{8.3.1}): formally, \code|S IMPLINTSIZE(MINSIZE(|$v$\code|))|.
+
+The smallest size that holds 100 is 7, since \code|MAXINT(6)| is 63 and
+\code|MAXINT(7)| is 127; the literal \code|100| therefore has type
+\code|S IMPLINTSIZE(7)|. The type of a literal is thus as small as the
+implementation allows, and Chapter~5 shows how such sizes propagate
+through expressions.
+
+J73 has no hexadecimal or octal integer literals. Bit literals, which
+come later in this chapter, take their place.
+
+\section{Floating-point numbers}\label{sec-floating}
+
+A floating-point type is written \code|F| followed by its
+\term{precision}, the minimum number of bits of the mantissa, not counting
+the sign (\std{2.1.1.2}):
+
+\program{ch03/floats}
+
+If the precision is omitted, it is \code|FLOATPRECISION|; it must not
+exceed \code|MAXFLOATPRECISION|. As with integers, the precision is a
+minimum. An implementation may support only one or two levels of
+precision; which level represents a type depends on the requested
+precision, and the implemented precision is never less than the
+requested one (\std{2.1.1.2}). \code|IMPLFLOATPRECISION(|$p$\code|)| says
+which precision the implementation provides for a request of $p$. The base of the representation is the
+implementation parameter \code|FLOATRADIX|. The values of a
+floating-point type of precision $p$ are those from
+\code|MINFLOAT(|$p$\code|)| to \code|-FLOATUNDERFLOW(|$p$\code|)|, zero,
+and those from \code|FLOATUNDERFLOW(|$p$\code|)| to
+\code|MAXFLOAT(|$p$\code|)| (\std{2.1.1.2}); infinities and ``not a
+number'' are not among them.
+
+\begin{machinenote}
+Which requested precisions map to which level, and how many decimal
+digits a level gives, follows from \code|IMPLFLOATPRECISION| and
+\code|FLOATRADIX|; \code|FLOATRELPRECISION| gives the machine epsilon
+directly (Section~\ref{sec-implparams}).
+\end{machinenote}
+
+\subsection*{Real literals}
+
+A \term{real literal} has a decimal point, an exponent, or both:
+\code|3.5|, \code|.25|, \code|5.|, \code|1E6| and \code|2.5E-3|. As
+in C, a literal may end with the point. The exponent is introduced by
+the letter \code|E| (\std{8.3.1}).
+
+A real literal has no type of its own. It takes its type from the context
+in which it appears (\std{8.3.1}): the type of the variable it initializes
+or is assigned to, the type of the other operand of an arithmetic or
+comparison operator, the type of the parameter it is passed to, the type
+of the loop variable it starts, or the type named in an explicit
+conversion. Only where no context determines a
+type is it a floating-point value of the default precision. The same
+literal can therefore be a floating-point value in one place and a
+fixed-point value in another:
+
+\program{ch03/reals}
+
+A real literal is never converted to an integer type implicitly. If
+\code|COUNT| is an integer variable, \code|COUNT = 2.5;| is an error; the
+conversion must be written out, as Section~\ref{sec-rounding} shows. Digits
+of a real literal beyond the first \code|MAXSIGDIGITS| (not counting the
+exponent) are treated as zeros (\std{8.3.1}).
+
+\section{Fixed-point numbers}\label{sec-fixed}
+
+Fixed-point numbers are the most unusual of the scalar types for a
+programmer of today. A fixed-point number is an integer with an implied binary point: the
+value is the integer divided by a fixed power of two. Arithmetic on such
+numbers is integer arithmetic plus shifts, which a processor without a
+floating-point unit can do quickly and with a fully predictable
+accuracy. Embedded programmers know the idea today as the \emph{Q
+format}; DSP and microcontroller code uses it widely, and Ada has
+fixed-point types built in.
+
+A fixed-point type is written \code|A|, a \term{scale} and a
+\term{fraction} (\std{2.1.1.3}). The scale is the number of bits to the
+left of the binary point, not counting the sign; the fraction is the
+number of bits to the right of it:
+
+\program{ch03/fixed}
+
+\code|A 2,13| asks for what DSP programmers call the Q2.13 format: a sign
+bit, 2 integer bits and 13 fraction bits. It represents at least the
+multiples of $2^{-13} = 1/8192$, and its largest value is
+\code|MAXFIXED(2,13)|, the largest value representable in 16 bits
+including the sign, $4-2^{-13}$. In general, a fixed-point type with scale
+$s$ and fraction $f$ holds the values from
+\code|MINFIXED(|$s$\code|,|$f$\code|)| to
+\code|MAXFIXED(|$s$\code|,|$f$\code|)| $= 2^s-2^{-f}$ with a resolution
+of at least $2^{-f}$ (\std{2.1.1.3}); the lower end is $-2^s$ in two's
+complement and depends, like \code|MININT|, on the representation of
+negative numbers. The sum $s+f$, the \term{nominal precision}, must be at
+least 1 and at most \code|MAXFIXEDPRECISION|.
+
+If the fraction is omitted, the type gets the default precision
+\code|FIXEDPRECISION|, and the fraction is whatever remains after the
+scale: \code|A 7| has the fraction \code|FIXEDPRECISION|${}-7$.
+
+The scale and the fraction can also be negative. A negative scale puts
+the binary point \emph{left} of the first bit: \code|A -3,15| has 12 bits,
+which stand for $2^{-4}$ down to $2^{-15}$, and holds only values of
+magnitude at most $1/8$---useful for small coefficients that would waste
+the leading bits of an \code|A 0,15|. A negative fraction does the
+opposite and represents large values with a coarse resolution:
+\code|A 20,-4| has 16 bits and counts in steps of at most 16 up to almost
+$2^{20}$. The scale must lie between $-127$ and $127$.
+
+As with the other numeric types, the parameters give a minimum. The
+\term{implemented precision} may be greater than the nominal precision,
+and \code|IMPLFIXEDPRECISION(|$s$\code|,|$f$\code|)| says how many bits,
+without the sign, the implementation uses for a variable of that type
+(\std{1.4}, \std{2.1.1.3}).
+
+\begin{machinenote}
+The extra bits of the implemented precision are fraction bits: the scale
+fixes the position of the binary point, and a longer representation
+extends the value to the right. A variable of type \code|A 2,13| on an
+implementation whose \code|IMPLFIXEDPRECISION(2,13)| is 31 therefore
+holds values with 29 fraction bits, not 13. This matters for every
+rounded result, as the next section shows.
+\end{machinenote}
+
+\subsection*{Choosing the scale and fraction}
+
+Instead of computing the scale and the fraction by hand, a programmer can
+let the compiler compute them from the range and the resolution a value
+needs (\std{1.4}). \code|MINSCALE(|$x$\code|)| is the smallest scale $s$
+with $2^s > x$, and \code|MINFRACTION(|$x$\code|)| the smallest fraction
+$f$ with $2^{-f} \le x$. For integers, \code|MINSIZE(|$v$\code|)| is the
+smallest size that holds $v$:
+
+\program{ch03/minscale}
+
+A climb rate of up to 500 feet per second with a resolution of 0.02 needs
+a scale of 9, since $2^9 = 512$, and a fraction of 6, since
+$2^{-6} = 0.015625$; \code|CLIMB| has type \code|A 9,6|. This is the same
+idea as Ada's \code|delta| and \code|range|: the program states the
+requirement, and the compiler derives the representation.
+
+One caveat: \code|500.0| and \code|0.02| have no context that gives them
+a type, so they are floating-point values of the default precision
+\code|FLOATPRECISION| (\std{8.3.1}), and \code|0.02| is not exact in a
+binary representation. The results 9 and 6 hold on every implementation
+whose default precision is fine enough that the stored values still lie
+between the same powers of two as the exact ones ($2^8 < 500 < 2^9$ and
+$2^{-6} \le 0.02 < 2^{-5}$); the standard sets no lower limit for
+\code|FLOATPRECISION| that guarantees this.
+
+\section{Rounding and truncation}\label{sec-rounding}
+
+When a value is converted to a numeric type that cannot represent it
+exactly---a real literal to a fixed-point type, a floating-point value to
+an integer---it must be rounded or truncated. A numeric type can say how
+(\std{2.1.1.1}--\std{2.1.1.3}), with a \term{rounding mode}
+(\st{round-or-truncate attribute}) after its letter and a comma:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Mode & Meaning & In C terms \\
+\midrule
+\code|R| & round & \code|round|, apart from halfway cases \\
+\code|T| & truncate toward minus infinity & \code|floor| \\
+\code|Z| & truncate toward zero & \code|trunc|, a cast to \code|int| \\
+none & truncate, as the implementation chooses & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The standard says only that with \code|R| ``rounding will occur''. A value
+that lies closer to one of its two representable neighbors is rounded to
+that one; what happens to a value exactly halfway between them is not
+defined, and the examples of this book avoid such values.
+
+The mode belongs to the type, so it is written in a declaration
+(\code|A,R 2,13|, \code|F,T 36|) or in an explicit conversion
+(\code|(* S,Z 15 *)(XX)|). In a conversion it decides how the converted value
+is reduced, and that is where it matters most. A real literal that is
+the argument of a conversion takes the type of the conversion
+(\std{8.3.1}), so the following program converts the literals 2.7 and
+$-2.7$ directly to integers:
+
+\example{ch03/rounding}
+
+\code|R| gives the nearer integer, \code|T| the one below, \code|Z| the one
+closer to zero; for positive values \code|T| and \code|Z| agree. The
+conversions state the size 15 on purpose: an omitted size in a
+conversion means the same default as in a declaration (\std{7.0}), here
+\code|INTPRECISION|, and the standard gives no lower limit for
+\code|INTPRECISION| that would guarantee room for the value 3.
+
+In a declaration, the mode applies when a literal initializes the
+variable or is assigned to it (\std{8.3.1}), and when a value is stored
+with fewer bits than it was computed with, which happens with fixed-point
+fields of packed tables (\std{2.1.1.3}, \std{7.0}). It always works
+``with respect to the implemented precision'', and that precision is up
+to the implementation:
+\begin{lstlisting}
+ITEM UP   A,R 2,13 = 0.3;
+ITEM DOWN A,T 2,13 = 0.3;
+\end{lstlisting}
+If \code|IMPLFIXEDPRECISION(2,13)| is 15, the representable neighbors of
+0.3 are $2457/8192$ and $2458/8192$, and \code|UP| gets $2458/8192 \approx
+0.30005$, \code|DOWN| gets $2457/8192 \approx 0.29993$. With a larger
+implemented precision both are closer to 0.3. The program can rely on
+the direction of the reduction, not on the stored value. An integer
+variable has nothing to round when an integer is assigned to it, and a
+real literal is never converted to an integer implicitly, so for
+integer types the mode matters only in conversions (\std{2.1.1.1}).
+
+\begin{pitfall}
+\code|T| is not the truncation of C, Java or Fortran: it truncates toward
+minus infinity, so \code|(* S,T 15 *)(-2.7)| is $-3$, not $-2$. The
+truncation that a C programmer expects is \code|Z|. Without a mode, the
+direction is up to the compiler, and a program that converts negative
+values should always state one.
+\end{pitfall}
+
+\section{Bit strings and Booleans}\label{sec-bits}
+
+A bit string type, written \code|B| and a length, holds a fixed number of
+bits (\std{2.1.1.4}). Without a length, it is \code|B 1|. Bit strings are
+what C programmers keep in unsigned integers and manipulate with masks:
+flags, status registers, raw data words. In J73 they are a type of their
+own, with the logical operators \code|NOT|, \code|AND|, \code|OR|,
+\code|XOR| and \code|EQV| (equivalence), but without arithmetic.
+
+There is no separate Boolean type. A Boolean is a bit string of length 1:
+\code|TRUE| is the same as the bit string \code|1B'1'| and \code|FALSE|
+the same as \code|1B'0'| (\std{8.3.3}). Comparisons yield a \code|B 1|,
+and \code|IF| and \code|WHILE| take one.
+
+\subsection*{Bit literals}
+
+A bit literal is written as a sequence of digits between primes, preceded by
+the number of bits per digit and the letter \code|B| (\std{8.3.2}). With
+one bit per digit the digits are binary, with three octal, with four
+hexadecimal; with five bits per digit the letters go up to \code|V| for
+31:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Literal & Bits & Length \\
+\midrule
+\code|1B'1010'| & \texttt{1010} & 4 \\
+\code|3B'17'| & \texttt{001111} & 6 \\
+\code|4B'A5'| & \texttt{10100101} & 8 \\
+\code|5B'V'| & \texttt{11111} & 5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The length of a bit literal is the number of digits times the bits per
+digit, so leading zeros count: \code|4B'0F'| has 8 bits, \code|4B'F'|
+only 4.
+
+A bit string is converted implicitly to a bit string of another length.
+A shorter string is padded with zeros on the left, a longer one is cut
+off on the left (\std{7.0}):
+
+\example{ch03/bits}
+
+\begin{pitfall}
+Assigning a long bit string to a shorter variable silently drops the bits
+on the left. The one place where J73 refuses to truncate is a condition:
+\code|IF FLAGS;| with an 8-bit \code|FLAGS| is an error, because a
+condition must be a \code|B 1|, and a longer bit string is not cut down
+to one there (\std{7.0}). J73 has no ``truthiness''; the test must be
+written out, for example as \code|IF FLAGS <> 4B'00';|.
+\end{pitfall}
+
+\section{Character strings}\label{sec-chars}
+
+A character string type, written \code|C| and a length, holds a fixed
+number of characters (\std{2.1.1.5}); without a length, it is \code|C 1|.
+A character literal is written between primes, and a prime inside it is
+written twice (\std{8.3.4}). The length of a literal is the number of
+characters it stands for. The syntax requires at least one character
+between the primes, so J73 has no empty string: \code|''| is not a
+literal, and the shortest string is one character long
+(\std{2.1.1.5}), such as the blank \code|' '|.
+
+A string is converted implicitly to a string of another length, by
+padding it with blanks on the right or cutting it off on the right
+(\std{7.0}). Strings in J73 therefore behave like \code|CHARACTER*8| in
+Fortran rather than like strings in C or Java: they always have the
+length of their type, and short values are filled with blanks:
+
+\example{ch03/chars}
+
+Characters are encoded in the character set of the machine, which the
+standard leaves to the implementation (\std{8.1}, \std{8.3.4}). There is no separate character type: a single character is a \code|C 1|.
+
+\section{Enumerations}\label{sec-status}
+
+An enumeration type (\st{status type}) lists the names of its values
+(\std{2.1.1.6}). Each value is written as \code|V(|\emph{name}\code|)|,
+an \term{enumerator} (\st{status constant}), both in the type and where
+it is used. The \code|V| marks the name as an enumerator, so an
+enumerator can have the same spelling as a variable without a conflict.
+Enumerators can even be single letters or reserved words, as in
+\code|V(A)| or \code|V(IF)|.
+
+Each enumerator has an integer representation. By default, the values
+are numbered from 0 in the order they are listed. A number before an
+enumerator gives it that representation, and the following enumerators
+continue from there:
+
+\example{ch03/status}
+
+The values of \code|PHASE| are represented by 0 to 5. In \code|DOOR|,
+\code|V(OPEN)| is 0, \code|V(CLOSED)| is 4, and \code|V(LOCKED)| is 5,
+perhaps because a hardware register uses these codes. Enumerators are
+ordered by their representation, so they can be compared, as in
+\code|NOW > V(CLIMB)|. The type uses as few bits as the representations
+need---3 for both types here---unless a size is given after
+\code|STATUS|; it uses a signed representation if a value is negative.
+The built-in functions \code|FIRST|, \code|LAST| and \code|NEXT| give the
+first and last value of a type and the successor of a value
+(Chapter~6), and enumerations can be used as the indices of tables
+(Chapter~7).
+
+The same enumerator may belong to several types. If another type
+contains \code|V(OPEN)| as well, the compiler decides from the context
+which one is meant: the type of the variable it is assigned to, of the
+parameter it is passed to, of the other operand of a comparison, and a
+few more (\std{7.0}). Where the context does not decide, the type must
+be named with a conversion, \code|DOOR(V(OPEN))|.
+
+\section{Pointers}\label{sec-pointers}
+
+A pointer type is written \code|P| followed by the name of the type the
+pointer points to (\std{2.1.1.7}). Without a type name, the pointer is
+\emph{untyped}, like \code|void *| in C, and must be converted to a typed
+pointer before it can be followed. The value \code|NULL| points nowhere
+(\std{8.3.5}):
+
+\program{ch03/pointers}
+
+A typed pointer refers to its type by name, which is one of the reasons
+for type declarations (the next section). Since J73 has no heap,
+pointers point to variables and tables that the program declares, or to
+addresses that the program computes by converting an integer, whose
+validity depends on the implementation. Chapter~8 describes how
+pointers are obtained and followed.
+
+\section{Type declarations}\label{sec-typedecl}
+
+A \term{type declaration} gives a type a name (\std{2.2}):
+\begin{lstlisting}
+TYPE ALTITUDE S 17;
+ITEM CURRENT ALTITUDE;
+ITEM TARGET ALTITUDE = 10000;
+\end{lstlisting}
+The name stands for the type wherever a type can be written. It does not
+create a new type, though: for the purposes of type checking, a type name
+is an abbreviation of its definition (\std{7.0}). Two types are the same
+if their definitions are the same, whatever they are called. This is
+\term{structural equivalence}, as with \code|typedef| in C, and unlike
+the new types of Ada, Rust or Go:
+
+\program{ch03/aliases}
+
+\begin{pitfall}
+A type name does not protect against mixing up units. \code|FEET| and
+\code|METERS| are both \code|S 15|, so the compiler accepts
+\code|ALT = DEPTH;| without a word. The only exception are typed
+pointers: two pointer types are the same only if they refer to the same
+type declaration (\std{7.0}).
+\end{pitfall}
+
+The rules for when two scalar types are the same follow from this. Two
+integer types are the same if both are signed or both unsigned and their
+sizes are equal; two floating-point types if their precisions are equal;
+two fixed-point types if their scales and their fractions are equal; two
+bit or character string types if their lengths are equal. The rounding
+mode does not count.
+
+\section{Implicit conversions}\label{sec-implicit}
+
+Where a value of one type is used where another is expected---in an
+assignment, as an argument, as an initial value---J73 converts it
+implicitly only within the same kind of type, and only in these cases
+(\std{7.0}):
+
+\begin{center}
+\begin{tabular}{L{0.22\textwidth}L{0.68\textwidth}}
+\toprule
+Kind & Implicit conversion \\
+\midrule
+integer & to any other integer type, signed or unsigned, of any size \\
+floating & to a floating-point type of the same or a greater precision \\
+fixed & to a fixed-point type whose scale and fraction are both at least as large \\
+bit string & to any length: padded or cut off on the left \\
+character & to any length: padded with blanks or cut off on the right \\
+enumeration & to an enumeration type that differs only in its size \\
+pointer & from a typed to an untyped pointer \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+There are no implicit conversions between different kinds: an integer is
+not converted to a floating-point or fixed-point value, a Boolean is not
+an integer, and a character is not a number. Such conversions must be
+written out, as \code|(* F *)(COUNT)|; Chapter~6 describes them all.
+
+\begin{pitfall}
+Integer types are converted into each other in both directions, also to
+a smaller type. If the value does not fit, the conversion is illegal
+(\std{7.0}), but whether that is detected at run time is up to the
+implementation. \code|NIBBLE = COUNT;| with a \code|U 4| on the left
+compiles, and goes wrong as soon as \code|COUNT| exceeds 15.
+\end{pitfall}
+
+\section{Constants}\label{sec-constants}
+
+A \term{named constant} (\st{constant item}) is declared with
+\code|CONSTANT ITEM|, and its value must be given in the declaration
+(\std{2.1.3}). A constant whose type is not a pointer can be used in
+\term{constant expressions} (\st{compile-time formulas}): in initial
+values, in the sizes of types, and wherever else the compiler needs a
+value it can compute:
+
+\program{ch03/constants}
+
+The size of a type can be any constant expression, so
+\code|U BITSINWORD - 1| is a well-formed type, legal on every
+implementation where \code|BITSINWORD - 1| does not exceed
+\code|MAXINTSIZE|. A J73 compiler computes such expressions with the
+ranges and the precision of the target machine (\std{5.0}), not with
+those of the computer on which it runs.
+
+\section{Asking the machine}\label{sec-implparams}
+
+The implementation parameters of Section~\ref{sec-machine} are
+constants that a program can use like its own. Those that describe the
+scalar types have parameters themselves (\std{1.4}):
+
+\begin{center}
+\begin{tabular}{L{0.37\textwidth}L{0.53\textwidth}}
+\toprule
+Parameter & Value \\
+\midrule
+\code|MAXINT(|$n$\code|)|, \code|MININT(|$n$\code|)| &
+  largest and smallest value of a signed integer of size $n$ \\
+\code|MINSIZE(|$v$\code|)| &
+  smallest size $n$ that holds the integer $v$ \\
+\code|IMPLINTSIZE(|$n$\code|)| &
+  bits used for an integer of size $n$ (without sign) \\
+\code|MAXFLOAT(|$p$\code|)|, \code|MINFLOAT(|$p$\code|)| &
+  largest and smallest floating-point value of precision $p$ \\
+\code|FLOATRELPRECISION(|$p$\code|)| &
+  the distance from 1.0 to the next larger value of precision $p$
+  (machine epsilon) \\
+\code|FLOATUNDERFLOW(|$p$\code|)| &
+  smallest positive value of precision $p$ \\
+\code|IMPLFLOATPRECISION(|$p$\code|)| &
+  mantissa bits used for precision $p$ \\
+\code|MINRELPRECISION(|$x$\code|)| &
+  smallest precision whose machine epsilon is at most $x$ \\
+\code|MAXFIXED(|$s$\code|,|$f$\code|)|, \code|MINFIXED(|$s$\code|,|$f$\code|)| &
+  largest and smallest value of a fixed-point type \\
+\code|MINSCALE(|$x$\code|)|, \code|MINFRACTION(|$x$\code|)| &
+  smallest scale $s$ with $2^s > x$, smallest fraction $f$ with
+  $2^{-f} \le x$ \\
+\code|IMPLFIXEDPRECISION(|$s$\code|,|$f$\code|)| &
+  bits used for a fixed-point variable (without sign) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With these parameters, a program can be written so that it adapts to the
+machine instead of assuming one: \code|F MINRELPRECISION(1E-9)| asks for
+whatever floating-point format has a machine epsilon of at most
+$10^{-9}$, and
+\code|S MINSIZE(100000)| for whatever integer holds 100000.
+
+\section{Summary}\label{sec-scalars-summary}
+
+\begin{center}
+\begin{tabular}{L{0.2\textwidth}L{0.36\textwidth}L{0.34\textwidth}}
+\toprule
+J73 & Meaning & Closest equivalent today \\
+\midrule
+\code|S 15|, \code|S 31| & signed integer, at least 15 or 31 bits plus sign &
+  the positive range of \code|int16_t|, \code|int32_t|; \code|i16|, \code|i32| in Rust \\
+\code|U 8| & unsigned integer, at least 8 bits & the range of \code|uint8_t|; \code|u8| \\
+\code|F|, \code|F 36| & floating point, at least \code|FLOATPRECISION| or 36 mantissa bits &
+  \code|float|, \code|double|, depending on the precision \\
+\code|A 2,13| & fixed point, 2 integer and at least 13 fraction bits &
+  Q2.13; Ada fixed-point types \\
+\code|B 8| & bit string of 8 bits & an unsigned integer used as a bit
+  set \\
+\code|B 1| & Boolean & \code|bool| \\
+\code|C 8| & character string of exactly 8 characters &
+  \code|char[8]| padded with blanks; Fortran \code|CHARACTER*8| \\
+\code|STATUS (...)| & enumeration with chosen representations &
+  \code|enum| with explicit values \\
+\code|P T|, \code|P| & typed and untyped pointer & \code|T *|,
+  \code|void *| \\
+\code|TYPE N ...;| & type alias (structural) & \code|typedef| \\
+\bottomrule
+\end{tabular}
+\end{center}

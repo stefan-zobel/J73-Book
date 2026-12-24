@@ -1,0 +1,6 @@
+BYTEVAL  = 200
+FINE     = 1.25
+CODE     = 1B'00000111'
+TAG      = 'J73   '
+INITIALS = 'J7'
+MODE2    = V(BUSY)

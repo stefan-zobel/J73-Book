@@ -1,0 +1,9 @@
+START PROGRAM SUMSQ;         "the sum of the squares of 1 to 10"
+BEGIN
+  ITEM TOTAL U 15;
+  ITEM NUM U 15;
+  TOTAL = 0;
+  FOR NUM : 1 BY 1 WHILE NUM <= 10;
+    TOTAL = TOTAL + NUM * NUM;
+END
+TERM

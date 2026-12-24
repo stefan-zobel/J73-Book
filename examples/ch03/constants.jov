@@ -1,0 +1,4 @@
+CONSTANT ITEM NSENSORS U 15 = 12;
+CONSTANT ITEM PI F 36 = 3.14159265359;
+ITEM LASTSENSOR U 15 = NSENSORS - 1;     "a constant expression"
+ITEM WHOLE U BITSINWORD - 1;             "one bit less than a word"

@@ -1,0 +1,5 @@
+START                                "a library module"
+DEF ITEM TICKS U 15 = 0;
+DEF PROC TICK;
+  TICKS = TICKS + 1;
+TERM

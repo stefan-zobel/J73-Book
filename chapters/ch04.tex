@@ -1,0 +1,409 @@
+\chapter{Declarations and storage}\label{ch-decl}
+
+Chapter~\ref{ch-scalars} showed what the scalar types are. This chapter
+shows how variables of these types come into being: how they are
+declared, where declarations may stand, how long the storage of a
+variable exists, which initial values it can be given and what it holds
+without one, and how named constants differ from variables. Much of it
+corresponds closely to C, with two differences that matter in practice:
+data declared outside subroutines is static even in the main program, and
+data that has no initial value is undefined, whether it is static or not.
+
+\section{Kinds of declarations}\label{sec-decl-kinds}
+
+A \term{declaration} associates a name with a meaning that the
+programmer supplies (\std{2.0}). J73 has nine kinds:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Kind & Introduced by & Chapters \\
+\midrule
+data declaration & \code|ITEM|, \code|CONSTANT|, \code|TABLE|, \code|BLOCK| & 4, 7 \\
+type declaration & \code|TYPE| & 3, 4, 7 \\
+subroutine declaration & \code|PROC| & 10 \\
+statement name declaration & \code|LABEL| & 4 \\
+define declaration & \code|DEFINE| & 12 \\
+external declaration & \code|DEF|, \code|REF| & 11 \\
+overlay declaration & \code|OVERLAY| & 7 \\
+inline declaration & \code|INLINE| & 10 \\
+null declaration & \code|;| & 4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The \term{data declarations} declare the objects that hold values
+(\std{2.1}). The standard distinguishes three kinds of data objects. An
+\term{item} is a scalar variable with no components. A \term{table} is a
+record of items, or an array of such records. A \term{block} is a group of
+items, tables and other blocks that occupies one contiguous area of
+storage. Any item or table can also be declared \code|CONSTANT|. This
+chapter deals with items and constant items; tables and blocks follow in
+Chapter~7.
+
+\section{Item declarations}\label{sec-decl-item}
+
+An item declaration has four parts, two of them optional (\std{2.1.1}):
+\begin{lstlisting}[style=syntax]
+ITEM name [STATIC] type [= initial-value] ;
+\end{lstlisting}
+The word \code|STATIC|, the \st{allocation specifier}, comes between the
+name and the type; Section~\ref{sec-decl-static} explains it. The type is
+written as in Chapter~\ref{ch-scalars}, either as a letter with its
+parameters or as a type name:
+
+\program{ch04/items}
+
+An item declaration declares exactly one name: the syntax has room for
+one item name, so there is nothing like \code|int a, b;| in C. A list of
+variables of the same type is written as a list of declarations.
+
+A type name stands for the whole type description
+(\std{2.1.1.1}--\std{2.1.1.7}). A declaration can use \code|KNOTS| or \code|U 10|, but it cannot take a
+type name and add to it: there is no way to write ``\code|KNOTS|, but
+with rounding''. A type with a different rounding mode or size must be
+written out or given a type name of its own. A type name can be defined
+in terms of another, as \code|AIRSPEED| is; for type checking, both are only
+abbreviations of \code|U 10| (\std{2.2}), as Section~\ref{sec-typedecl}
+explained.
+
+A type declaration describes everything about the data except its
+storage (\std{2.2}). It therefore cannot contain \code|STATIC|, which
+belongs to the declaration of a variable, and it cannot contain an
+initial value: \code|TYPE KNOTS U 10 = 0;| is illegal. Like other names,
+a type name must be declared before it is used, with one exception: the
+type name in a pointer type, such as \code|P NODE|, may be declared later
+(\std{2.0}), so that types can refer to each other.
+
+\begin{machinenote}
+Two items declared with \code|ITEM| never share a word (\std{2.1.1}).
+Beyond that, the standard does not say how many words an item occupies
+or where items lie relative to each other. The parameters
+\code|IMPLINTSIZE|, \code|IMPLFLOATPRECISION| and
+\code|IMPLFIXEDPRECISION| of Section~\ref{sec-implparams} say how many
+bits the compiler uses for the value. Where the order of data in storage
+matters, J73 has overlay declarations, and blocks with the \code|!ORDER|
+directive (Chapters~7 and~12).
+\end{machinenote}
+
+\section{Where declarations may stand}\label{sec-decl-where}
+
+Declarations can stand at the beginning of a main module, before
+\code|PROGRAM| (\std{1.2.3}); at the beginning of a library module,
+before its subroutines (\std{1.2.2}); at the beginning of the program
+body and of the body of a subroutine, if the body is a
+\code|BEGIN|\,\ldots\,\code|END| block (\std{1.2.3}, \std{3.1}); and in a
+compool. The place decides the scope of the name and, as the next
+section shows, the default storage of the data. Within a body, all
+declarations come before the first statement: the syntax is
+\code|BEGIN|, the declarations, the statements, then nested subroutines.
+Declarations and statements cannot be mixed as in C99 or Java, and a
+compound statement inside a body cannot have declarations of its own
+(\std{4.0}).
+
+A compool admits only a part of the declarations (\std{2.0}): external
+declarations, constants, type declarations, macros, overlay declarations
+and null declarations. A plain \code|ITEM| is not among them. A variable
+in a compool must be declared with \code|DEF| or \code|REF|, as
+\code|ALTITUDE| was in Section~\ref{sec-compools}; Chapter~11 explains
+the difference.
+
+Two rules from Chapter~2 apply to every declaration. A name must be
+declared before it is used, with the exceptions listed in
+Section~\ref{sec-semicolons}, and a name declared in a scope can be
+declared again in a nested scope, where it hides the outer declaration
+(Section~\ref{sec-scope}). For data declarations, declaration before use
+has a consequence that a C programmer knows: everything an initial value
+or a type refers to must already be declared. A constant used in an
+initial value must stand above the declaration that uses it, and so must
+an item whose address is taken with \code|LOC|.
+
+\section{Static and automatic storage}\label{sec-decl-static}
+
+Every data object has an \term{allocation permanence} (\st{allocation
+permanence}), which today is called its \term{storage duration}. There
+are two kinds (\std{2.1.5}):
+\begin{itemize}
+\item \term{Static} data (\code|STATIC|) exists throughout the entire
+  execution of the program.
+\item \term{Automatic} data need exist only while the subroutine that
+  declares it is executing. Its value is not necessarily preserved from
+  one call to the next.
+\end{itemize}
+Automatic storage is possible only for data declared within subroutines.
+The default depends on the place of the declaration
+(\std{2.1.1}, \std{2.1.5}):
+
+\begin{center}
+\begin{tabular}{L{0.42\textwidth}L{0.20\textwidth}L{0.24\textwidth}}
+\toprule
+Declared & Default & \code|STATIC| allowed \\
+\midrule
+in a module, outside subroutines & static & yes (no effect) \\
+in the program body & static & yes (no effect) \\
+in a subroutine & automatic & yes \\
+with \code|DEF| or \code|REF|, anywhere & static & yes (no effect) \\
+in a block & that of the block & no \\
+as a formal parameter & --- & no \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+There is no keyword for automatic storage: it cannot be specified
+explicitly (\std{2.1.5}). The program body is not a subroutine, so its
+data is static, unlike the local variables of \code|main| in C. Items in
+a block take the storage duration of the block and must not say
+\code|STATIC| themselves (\std{2.1.1}); a constant item, where it has
+storage, counts as static even in a subroutine (\std{2.1.3}); and the
+return value of a function counts as automatic (\std{3.2}). The following program shows the
+difference between the two kinds in a procedure:
+
+\example{ch04/storage}
+
+\code|CALLS| is static: it is given its initial value once, keeps its
+value from one call of \code|BUMP| to the next, and is 3 after three
+calls. \code|NEXTCOUNT| is automatic: it is undefined each time
+\code|BUMP| is entered and must be assigned before it is used, and after
+the last call it need not exist, so it has no value to show.
+
+\subsection*{What this means today}
+
+\code|STATIC| corresponds to static storage duration in C and C++: a
+static item in a subroutine is a \code|static| local variable, one copy
+for the whole program, visible only in the subroutine and the
+subroutines nested in it. Automatic corresponds to automatic storage
+duration, the ordinary local variables, which today's compilers keep in
+a stack frame or in registers.
+
+The standard is careful not to say more than it needs. Only for a
+subroutine declared \code|REC|, a recursive subroutine, does it require
+that the automatic data be allocated on each entry and released on each
+exit, so that every active call has its own copy; the static data of a
+recursive subroutine is allocated once and shared by all calls
+(\std{3.1}). For other subroutines it requires only that the automatic
+data exist while the subroutine executes (\std{2.1.5}). It does not say
+whether such data lives in a stack frame or at a fixed address.
+
+\begin{pitfall}
+Since the value of an automatic item is only \emph{not necessarily}
+preserved between calls (\std{2.1.5}), a program that relies on it may
+work with one compiler, which happens to keep the value, and fail with
+another. A value that must survive a call belongs in a \code|STATIC|
+item.
+\end{pitfall}
+
+\begin{machinenote}
+In a concurrent environment, which static data, if any, is shared among
+processes is implementation-dependent (\std{2.1.5}). This matters for
+subroutines declared \code|RENT|, which may be executed concurrently
+(Chapter~10).
+\end{machinenote}
+
+\section{Initial values}\label{sec-decl-preset}
+
+An initial value (\st{item preset}) is written after an equals sign at
+the end of the declaration (\std{2.1.6}). Two rules restrict it:
+\begin{itemize}
+\item Only a static item can have one (\std{2.1.1}). An automatic item,
+  a formal parameter and an item declared with \code|REF| cannot
+  (\std{2.1.1}, \std{2.5.2}).
+\item The value must be a \term{constant expression} (\st{compile-time
+  formula}, \std{5.0}) or an address obtained with \code|LOC| from an
+  object that is not automatic (\std{2.1.6}).
+\end{itemize}
+C has the same rule for the initializers of static variables: constant
+expressions, among them the addresses of static objects.
+The following declarations, outside of any subroutine, show initial
+values for each kind of type:
+
+\program{ch04/presets}
+
+An initial value is treated like an assignment (\std{4.1}): it must have
+the type of the item or a type that is implicitly converted to it
+(\std{2.1.6}, \std{7.0}). So the character string \code|'EAGLE'| is
+padded with a blank to the six characters of \code|CALLSIGN|, and the
+4-bit literal \code|4B'F'| is padded on the left with zeros to the eight
+bits of \code|MASK|. A real literal takes the type of the item
+(\std{8.3.1}): 0.75 becomes a value of type \code|A 2,13|, and if the
+value cannot be represented exactly, the rounding mode of the item
+decides, as Section~\ref{sec-rounding} showed. An enumerator that belongs
+to several types takes the type of the item it initializes (\std{7.0}).
+If the converted value lies outside the range of the type, the initial
+value is illegal (\std{7.0}): \code|ITEM SMALL U 4 = 20;| is an
+error, since \code|U 4| holds only 0 to 15.
+
+\begin{pitfall}
+An integer is never converted to a floating-point or fixed-point type
+implicitly (\std{7.0}), and that includes initial values:
+\code|ITEM SCALE F = 1;| is illegal, because \code|1| is an integer
+literal. The literal must be written \code|1.0| or \code|1.| for a
+floating-point or fixed-point item. Conversely,
+\code|ITEM COUNT S 15 = 2.0;| is illegal, because a real literal is
+never converted to an integer (\std{8.3.1}).
+\end{pitfall}
+
+\subsection*{Constant expressions as initial values}
+
+Any expression whose value the compiler can compute may serve as an
+initial value. The standard lists what counts (\std{5.0}): literals,
+enumerators, implementation parameters, named constants that are not
+pointers, the operators other than indexing and dereferencing applied to
+such values, conversions other than \code|REP| of such values, and some
+built-in functions, such as \code|ABS| and \code|SHIFTL| of constant
+arguments and \code|BITSIZE| of a type name. A variable is never a constant expression, even if it
+has an initial value; neither is \code|LOC|, which is allowed in an
+initial value only as the whole value, not as part of an expression.
+
+\subsection*{Pointers}
+
+A pointer item can be initialized with \code|NULL| or with \code|LOC| of
+a static object (\std{2.1.6}). The type of \code|LOC(CEILING)| is the
+typed pointer \code|P FEET|, because \code|CEILING| was declared with the
+type name \code|FEET| (\std{6.3.1}); for an item declared with a type
+written out, such as \code|S 15|, \code|LOC| gives an untyped pointer,
+which can initialize only an untyped pointer item, since an untyped
+pointer is not converted to a typed one implicitly (\std{7.0}). The
+object must not be automatic: \code|LOC| of an automatic item is not
+allowed as an initial value (\std{2.1.6}).
+
+\subsection*{When the initial value is set}
+
+Initial values are the values of the variables after the module has been
+loaded and before the program refers to them for the first time
+(\std{2.1.6}). Nothing in the language sets them again later. A static
+item in a subroutine is therefore initialized once, not on every call, which is
+why \code|CALLS| counted correctly in the program of the previous section.
+An item has a single initial value; the repetition counts of the form
+\code|3(0)| exist only for tables and blocks (\std{2.1.6}, Chapter~7).
+
+\section{Data without an initial value}\label{sec-decl-undefined}
+
+The rule is short: the value of a data object that has not been
+initialized is \emph{undefined} until a statement gives it a value
+(\std{2.1}). This holds for static and automatic data alike. The
+standard does not specify a default value of zero, blank or
+\code|FALSE| for any type, and it does not require the compiler to
+detect the use of an undefined value.
+
+\begin{pitfall}
+In C, a static variable without an initializer starts as zero, and C
+programmers rely on it. In J73 a static item without an initial value is
+undefined, like an uninitialized local variable in C. A counter or a flag
+that must start at zero needs \code|= 0| or \code|= FALSE| in its
+declaration, or an assignment before its first use. A third way is the
+directive \code|!INITIALIZE| (\std{9.10}, Section~\ref{sec-dir-storage}):
+from the point where it appears to the end of the current scope, it
+presets every \code|STATIC| data object that has no preset of its own
+to all zero bits. It does not apply to automatic data, and it must not
+follow a statement or stand in a subroutine declaration. Its zero is a
+pattern of bits, not a value; which value that pattern has depends on
+the representation of the type.
+\end{pitfall}
+
+\section{Constants}\label{sec-decl-const}
+
+A \term{named constant} is declared with \code|CONSTANT ITEM|, a name, a
+type and an initial value, which is required (\std{2.1.3}):
+\begin{lstlisting}[style=syntax]
+CONSTANT ITEM name type = value ;
+\end{lstlisting}
+There is no place for \code|STATIC|. The value cannot change during the
+execution of the program (\std{2.1}), so a constant cannot be the target
+of an assignment (\std{6.2}). Whether a constant occupies storage at all
+is not specified, except that storage is allocated for a constant declared in a
+block; where a constant has storage, its storage is static
+(\std{2.1.3}).
+
+The value of a constant whose type is not a pointer is known at compile
+time and can be used in constant expressions (\std{2.1.3}, \std{5.0}):
+in the size of a type, in initial values, in other constants, and in the
+other places that require a constant expression, such as the bounds of
+tables and the cases of a \code|CASE| statement. In this, a J73 constant
+resembles \code|constexpr| in C++ more than \code|const| in C, whose
+variables are not constant expressions:
+
+\program{ch04/constants}
+
+\code|FULLSCALE| is $2^{12}-1 = 4095$, \code|SAMPLE| is the type
+\code|U 12|, and \code|MIDSCALE| starts with $4095/2 = 2047$, since
+integer division truncates toward zero (\std{5.1.1}). If the converter
+is replaced by one with 14 bits, one number changes, and the type, the
+full-scale value and the initial value follow. The last line declares a
+constant pointer. It is legal, but its value is an address, and a constant
+of a pointer type is never a constant expression (\std{5.0}).
+
+A constant of type \code|B 1| in a condition makes conditional
+compilation possible without a preprocessor. With
+\code|CONSTANT ITEM TRACE B 1 = FALSE;|, the statement
+\begin{lstlisting}
+IF TRACE;
+  TRACECOUNT = TRACECOUNT + 1;
+\end{lstlisting}
+produces no code: a part of an \code|IF| or \code|CASE| statement that a
+constant condition makes unreachable is suppressed, provided it contains
+no labels (\std{1.3.1}). The suppressed statements must still be
+correct, and the compiler checks them as usual (\std{1.3.1}), as with
+\code|if constexpr| in C++ and unlike \code|#if| in C.
+
+Constants can be declared in a compool directly, without \code|DEF| or
+\code|REF|, as \code|MAXALT| was in Section~\ref{sec-compools}; in fact,
+outside of blocks, \code|DEF| and \code|REF| cannot be applied to a
+constant declaration (\std{2.5.1}, \std{2.5.2}).
+
+\section{Labels and loop variables}\label{sec-decl-labels}
+
+Two kinds of names are declared by their use rather than by a
+declaration. A label (\st{statement name}) is declared by writing it in
+front of a statement: \code|RETRY:| declares \code|RETRY| (\std{2.3}). A label may also be used before the point where
+it appears, as the target of a \code|GOTO| further up (\std{2.0}). The
+explicit declaration \code|LABEL RETRY;| exists, but it is needed only in
+three cases: for a label that is a formal parameter of a subroutine, for
+a label with the same name as a macro of an enclosing scope, and for an
+external label (\std{2.3}).
+
+A label is a name like any other. It cannot have the same spelling as
+another name in the same scope, such as an item (\std{1.3.2}), and the
+labels of a scope must be distinct even in parts that conditional
+compilation suppresses (\std{4.3}). Chapter~9 describes the statements
+that use labels.
+
+The other names declared by use are the single-letter loop variables of
+Section~\ref{sec-first}. The \code|FOR| clause declares the letter, its
+type is that of its initial value, and its scope is the loop
+(\std{4.2}).
+
+\section{The null declaration}\label{sec-decl-null}
+
+A semicolon on its own, or \code|BEGIN END|, is a \term{null declaration}
+(\std{2.7}). It has no effect. A stray semicolon after a declaration,
+as in \code|ITEM SPEED U 10;;|, is therefore harmless. Several
+declarations can also be grouped with \code|BEGIN|\,\ldots\,\code|END|
+(\std{2.0}). The standard does not make such a group a scope: the scopes
+of \std{1.3.2} are the modules, the program body and the subroutines, so
+a name declared in the group belongs to the enclosing scope. Null
+declarations are also allowed where the bodies of tables and blocks list their components
+(Chapter~7).
+
+\section{A complete program}\label{sec-decl-program}
+
+The following main module records readings of a sensor, here passed as
+literals, and keeps their largest and smallest value and the number of
+readings above an alarm level:
+
+\example{ch04/monitor}
+
+\code|MINSIZE(1000)| is 10, the smallest size $n$ for which
+\code|MAXINT(|$n$\code|)|, that is $2^n-1$, is at least 1000
+(\std{1.4}), so
+\code|READING| is \code|S 10|. The declarations at the top of the module
+are static and visible in the program body and in \code|RECORD|.
+\code|RECORD| is called before its definition, which the exception for
+subroutine names allows (\std{2.0}).
+
+\code|SPREAD| is static, since the program body is not a subroutine, but
+undefined until the last statement assigns it. The parameter
+\code|VALUE| has neither \code|STATIC| nor an initial value, as
+\std{2.1.1} requires; \code|CALLS| is initialized once and is 4 after
+four calls; \code|EXCESS| is automatic and is assigned before its use in
+every call. Two readings, 930 and 960, exceed the alarm level of 900,
+and the spread is $960-(-40) = 1000$.

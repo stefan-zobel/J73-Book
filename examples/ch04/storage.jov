@@ -1,0 +1,19 @@
+START
+ITEM MODULECOUNT U 15 = 0;        "module level: static"
+PROGRAM STORAGE;
+BEGIN
+  ITEM BODYCOUNT U 15 = 0;        "program body: static as well"
+  BUMP;
+  BUMP;
+  BUMP;
+  BODYCOUNT = MODULECOUNT;
+END
+PROC BUMP;
+BEGIN
+  ITEM CALLS STATIC U 15 = 0;     "static: preset once, kept between calls"
+  ITEM NEXTCOUNT U 15;            "automatic: no preset allowed"
+  NEXTCOUNT = CALLS + 1;
+  CALLS = NEXTCOUNT;
+  MODULECOUNT = MODULECOUNT + 1;
+END
+TERM

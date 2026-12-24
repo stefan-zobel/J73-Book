@@ -1,0 +1,11 @@
+ANGLE(V(ROLL))  = -1.5
+ANGLE(V(PITCH)) =  0.0
+ANGLE(V(YAW))   =  0.875
+SIDE(V(ROLL))   = -1
+SIDE(V(PITCH))  =  0
+SIDE(V(YAW))    =  1
+LARGEST         =  12
+WORST           =  V(ROLL)
+ALARM           =  1B'100'
+REPORT          =  1B'1000000000000001'
+MESSAGE         =  'WORST ROLL'

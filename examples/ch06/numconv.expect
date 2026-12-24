@@ -1,0 +1,6 @@
+GAIN   =  2.75
+UP     =  3
+DOWN   = -3
+TOWARD = -2
+HALF   =  3
+EXACT  =  3.5

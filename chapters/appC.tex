@@ -1,0 +1,172 @@
+\chapter{MIL-STD-1589A, 1589B and 1589C}\label{app-versions}
+
+This appendix compares three editions of the J73 standard. MIL-STD-1589A is dated 15 March 1979;
+MIL-STD-1589B, dated 6 June 1980, superseded it; and MIL-STD-1589C, dated
+6 July 1984, superseded 1589B. According to its foreword, 1589C was
+coordinated as Change Notice~1 to 1589B and approved as a new standard
+because of the extent of the changes. This book describes 1589C. Much of
+the older literature describes an earlier version, and this appendix
+lists the differences a reader of that literature should know about.
+
+Two sources of that kind were used for this book: the \emph{Computer
+Programming Manual for the JOVIAL (J73) Language}~\cite{manual} of January 1980, called
+\emph{the manual} below, which states that it is based on MIL-STD-1589A,
+and \emph{The JOVIAL (J73) Workbook}~\cite{workbook} of 1981, which names 1589A as the
+definition of the language (Segment~1, p.~1:1-5). The text of 1589A itself
+was not available. The first section therefore compares what the manual
+says with the text of 1589B, and lists only differences that can be
+pointed to on both sides; it does not claim that the list is complete,
+and where the manual and 1589A might differ, it cannot tell. The second
+section summarizes the changes from 1589B to 1589C, which were found by
+comparing the two standards section by section.
+
+\section{From 1589A to 1589B, as the manual shows it}\label{sec-ver-ab}
+
+In each of the following points, the manual says one thing and 1589B says
+another; 1589C agrees with 1589B in all of them except where noted.
+Manual references give the section and the page.
+
+\begin{longtable}{L{0.2\textwidth}L{0.35\textwidth}L{0.35\textwidth}}
+\toprule
+Topic & The manual (1589A) & 1589B and 1589C \\
+\midrule
+\endhead
+rounding modes & \code|R| or \code|T| only (6.4.1, p.~69) &
+  \code|R|, \code|T| or \code|Z|, truncation toward zero (2.1.1.1 to
+  2.1.1.3) \\
+integer division & truncated toward zero or toward minus infinity,
+  depending on the machine (11.2.2, p.~117); so is \code|MOD|, which is
+  defined through \code|/| (11.2.3) & truncated toward zero; \code|MOD|
+  defined through \code|/| as before (5.1.1) \\
+default integer size & \code|BITSINWORD - 1| (Appendix~A, p.~A-11) &
+  \code|INTPRECISION| (2.1.1.1) \\
+type of an integer literal & a signed type whose size is a multiple of
+  \code|BITSINWORD - 1| (2.2.5.1, p.~28) &
+  \code|S IMPLINTSIZE(|\allowbreak\code|MINSIZE(|\emph{value}\code|))| (8.3.1) \\
+implementation parameters & no \code|BYTEPOS|, \code|INTPRECISION| or
+  \code|MAXTABLESIZE| (Appendix~B, pp.~B-2 to B-4) & all three are
+  defined (1.4) \\
+parameter passing & fixed by the kind of parameter: in items by value,
+  out items by value-result, tables and blocks by reference (15.3.2,
+  p.~207); no syntax to choose (Appendix~A, p.~A-22) & similar default
+  rules, but \code|BYVAL|, \code|BYREF| and \code|BYRES| select a binding,
+  and \code|BYRES| adds binding by result (3.3) \\
+listing of macros & a list option \code|LISTEXP|, \code|LISTINV| or
+  \code|LISTBOTH| in the macro declaration itself (18.7, p.~274;
+  Appendix~A, p.~A-26) & directives \code|!LISTEXP|, \code|!LISTINV| and
+  \code|!LISTBOTH| (9.7.2); the macro declaration has no list option
+  (2.4) \\
+reserved words & the list (Appendix~A, p.~A-44) has neither
+  \code|BYREF|, \code|BYRES|, \code|BYVAL| nor any of the words reserved
+  for future extensions & these words are reserved (8.2.2); 1589B also
+  reserves \code|NENT| for the future, and 1589C makes it a built-in
+  function (6.3.12) \\
+\bottomrule
+\end{longtable}
+
+\begin{pitfall}
+Code written after the manual that uses one of the newly reserved words
+as a name, such as \code|BYREF|, \code|IN| or \code|TO|, is not legal
+1589B or 1589C. Code that divides negative integers may rely on the
+direction of truncation of the machine it was written for; under 1589B
+and 1589C, integer division always truncates toward zero.
+\end{pitfall}
+
+\subsection*{J73/C in the workbook}
+
+Segments 13 to 15 of the workbook describe JOVIAL (J73/C), an extension
+of J73 for communications programming, with zones, encapsulations and
+condition handling. These features are not part of 1589B or 1589C. Their
+key words, among them \code|ZONE|, \code|ENCAPSULATION|, \code|EXPORTS|,
+\code|CONDITION|, \code|HANDLER|, \code|SIGNAL|, \code|READONLY|,
+\code|WRITEONLY| and \code|PROTECTED|, are reserved words of both
+standards marked as having no meaning, reserved ``to maintain upward
+compatibility with future extensions to the language'' (\std{8.2.2}).
+
+\section{From 1589B to 1589C}\label{sec-ver-bc}
+
+Most of the text of 1589C is that of 1589B. The implementation
+parameters (1.4) are word for word the same, and so are the rules for
+the result types of fixed-point arithmetic (5.1.3) and the equivalence
+and conversion rules for bit, floating-point, fixed-point, character and
+pointer types (7.0). The changes that matter to a programmer are these:
+
+\begin{longtable}{L{0.17\textwidth}L{0.73\textwidth}}
+\toprule
+Section & Change in 1589C \\
+\midrule
+\endhead
+1.2.3 & A main module may have declarations between \code|START| and
+  \code|PROGRAM|, as a library module has before its subroutines. \\
+2.1.2.1, 6.1 & The type of a dimension is defined: the type of a status
+  upper bound, otherwise \code|S IMPLINTSIZE(MINSIZE(|\emph{maxbound}\code|))|,
+  where \emph{maxbound} is the bound of greatest magnitude, or
+  \code|MAXTABLESIZE| for \code|*| dimensions.
+  An index may be of any type implicitly convertible to it; 1589B
+  requires the same type. \\
+2.1.2.2 & The items of an entry of a tight ordinary table are
+  right-justified in the entry. \\
+2.1.5, 2.5 & Data declared with \code|DEF| or \code|REF| is static by
+  default, also inside a subroutine. 1589B requires external data to be
+  static, explicitly or implicitly. \\
+2.4.1 & Whether an argument of a macro call is quoted depends on its
+  first non-blank character; inside a quoted argument, \code|""| stands
+  for one quotation mark. \\
+3.2 & The function name must have a value when the function returns
+  (explicitly or at its end); 1589B requires it before the function is
+  exited in any way. \\
+4.2, 5.2.2 & A bit string is not converted implicitly to a Boolean in a
+  \code|WHILE| loop either; 1589B states this only for \code|IF|, for
+  the \code|WHILE| phrase of a \code|FOR| loop and for \code|!TRACE|. \\
+4.6, 4.7 & \code|RETURN| sets result parameters as well as value-result
+  parameters; a \code|GOTO| to a label parameter sets neither. \\
+5.0 & \code|NENT| is a constant expression (unless the table has
+  \code|*| dimensions), and so are \code|BITSIZE|, \code|BYTESIZE| and
+  \code|WORDSIZE| of a type name or of an argument whose size is known at
+  compile time, such as an ordinary variable; 1589B requires the argument
+  itself to be known at compile time. \\
+5.1.1 & An integer raised to the power zero gives one; 1589B does not
+  say. Integer division is defined more precisely, with the same result:
+  truncation toward zero. \\
+6.2 & A loop variable that declares itself may be used anywhere in its
+  loop, also in the loop's own clauses. \\
+6.3.1 & The rules for when \code|LOC| returns a typed pointer are
+  rewritten. \\
+6.3.8 & \code|BITSIZE| of an enumeration is the minimum size of its
+  representation, not the declared size. \\
+6.3.9 & \code|LBOUND| and \code|UBOUND| accept a table type name; the
+  result has the type of the dimension. \\
+6.3.12 & New built-in function \code|NENT|, the number of entries of a
+  table. \\
+7.0 & An integer conversion may be applied to a real literal, as in
+  \code|(* S,R 15 *)(2.7)|. An enumerator that belongs to several types no
+  longer takes its type from another ambiguous enumerator. \\
+8.1 & Lower-case letters are interchangeable with upper-case letters
+  everywhere outside character literals and comments, if the
+  implementation accepts them; inside these, also when produced by a
+  macro, they are distinct. \\
+8.4 & A comment may appear before any symbol; 1589B says between any two
+  symbols. \\
+9.0 & Directives are no longer part of the grammar. They may appear
+  after \code|BEGIN|, \code|END|, \code|START|, \code|DEF|, \code|REF|,
+  \code|ELSE|, \code|FALLTHRU| and semicolons, and after the index group
+  or the default label of a \code|CASE| alternative; unless stated
+  otherwise, a directive is in effect up to the end of the module or a
+  directive that supersedes it. \\
+9.2.2 & The rules of \code|!SKIP|, \code|!BEGIN| and \code|!END| are
+  rewritten: in skipped text only nested \code|!BEGIN| and \code|!END|
+  are recognized, and the pairs must match within a module. \\
+9.3, 9.6 & If any declaration or the definition of a subroutine has a
+  \code|!LINKAGE| directive, all its declarations and its definition, in
+  any module, must have an equivalent one. A \code|!REDUCIBLE| in a function declaration requires
+  one in the definition, but no longer the reverse. \\
+\bottomrule
+\end{longtable}
+
+Most of these changes make the rules more precise or more permissive.
+A program written for 1589B deserves a look at the places where 1589C is
+stricter or gives a construct a different meaning: a bit string as the
+condition of a \code|WHILE| loop, ambiguous enumerators compared with
+each other, the placement of directives and of \code|!LINKAGE|, quotation
+marks in the arguments of macro calls, and uses of \code|BITSIZE| on
+enumerations.

@@ -1,0 +1,13 @@
+START PROGRAM COUNTING;
+BEGIN
+  TYPE COUNTER U 15;
+  ITEM HITS COUNTER = 0;
+  ITEM MISSES COUNTER = 0;
+  ITEM PC P COUNTER;               "a pointer to a COUNTER"
+  PC = LOC(HITS);                  "LOC(HITS) has type P COUNTER"
+  @PC = @PC + 1;                   "adds 1 to HITS"
+  PC = LOC(MISSES);
+  @PC = @PC + 5;                   "adds 5 to MISSES"
+  HITS = HITS + @PC;
+END
+TERM

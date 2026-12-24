@@ -1,0 +1,25 @@
+START PROGRAM CHAIN;
+BEGIN
+  TYPE NODE TABLE;
+    BEGIN
+    ITEM VALUE S 15;
+    ITEM LINK P NODE;              "NODE may be named here already"
+    END
+  TABLE POOL(1:3) NODE;
+  ITEM HEAD P NODE;
+  ITEM PP P NODE;
+  ITEM TOTAL S 15;
+  "link the entries in the order 2, 3, 1"
+  HEAD = LOC(POOL(2));
+  VALUE @ HEAD = 20;
+  LINK @ HEAD = LOC(POOL(3));
+  VALUE @ (LOC(POOL(3))) = 30;
+  LINK @ (LOC(POOL(3))) = LOC(POOL(1));
+  VALUE @ (LOC(POOL(1))) = 10;
+  LINK @ (LOC(POOL(1))) = NULL;
+  "walk the chain"
+  TOTAL = 0;
+  FOR PP : HEAD THEN LINK @ PP WHILE PP <> NULL;
+    TOTAL = TOTAL + VALUE @ PP;
+END
+TERM

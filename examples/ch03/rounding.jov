@@ -1,0 +1,16 @@
+START PROGRAM ROUNDING;
+BEGIN
+  ITEM R1 S 15;
+  ITEM R2 S 15;
+  ITEM T1 S 15;
+  ITEM T2 S 15;
+  ITEM Z1 S 15;
+  ITEM Z2 S 15;
+  R1 = (* S,R 15 *)(2.7);
+  R2 = (* S,R 15 *)(-2.7);
+  T1 = (* S,T 15 *)(2.7);
+  T2 = (* S,T 15 *)(-2.7);
+  Z1 = (* S,Z 15 *)(2.7);
+  Z2 = (* S,Z 15 *)(-2.7);
+END
+TERM

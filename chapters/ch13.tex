@@ -1,0 +1,342 @@
+\chapter{A larger example}\label{ch-example}
+
+This chapter puts the pieces of the previous chapters together in one
+program of the kind J73 was made for. A sensor sends a stream of
+\emph{telemetry frames}, each with a synchronization pattern, a sequence
+number and a measured level. The program checks every frame, smooths the
+level with a fixed-point filter, and runs a small state machine that
+raises an alarm when the smoothed level is too high and clears it with
+some hysteresis. The program has three modules: a compool with the shared
+declarations, a library module with the filter and the state machine,
+and a main module that feeds the program a recorded sequence of frames.
+
+J73 has no input and output (Section~\ref{sec-no-io}), so the main module
+plays the part of the hardware: it copies one recorded frame after the
+other into the frame buffer, as a receiver would. In a real system that
+copy would be done by the device, and the rest of the program would stay
+as it is.
+
+\section{The compool}\label{sec-ex-compool}
+
+The compool \code|TELEM| holds everything that more than one module
+needs:
+
+\program{ch13/telem}
+
+A compool may contain only certain kinds of declarations (\std{2.0}):
+types, constants, macros, overlays, and \code|DEF| and \code|REF|
+declarations. A plain \code|ITEM| or \code|TABLE| declaration is not
+among them: a variable or table in a compool that is not a constant is
+declared with \code|DEF| or \code|REF|. Chapter~11 describes the rules in
+detail.
+
+\subsection*{Types and constants}
+
+\code|MODE| is an enumeration (Section~\ref{sec-status}) with the four
+states of the monitor. Its enumerators get the representations 0 to 3 in
+the order they are listed (\std{2.1.1.6}), so \code|V(IDLE)| is the
+smallest value and \code|V(FAULT)| the largest.
+
+\code|LEVEL| is the fixed-point type of the measured level
+(Section~\ref{sec-fixed}): scale 7 and fraction 8, so it holds values of
+magnitude below 128 with a resolution of $2^{-8}$ or finer
+(\std{2.1.1.3}). Giving the type a name keeps the many places in the
+program that use it consistent; a type name is only an abbreviation,
+though, and \code|LEVEL| is the same type as \code|A 7,8|
+(Section~\ref{sec-typedecl}).
+
+The four constants are the thresholds of the state machine, the
+synchronization pattern and the number of bad frames in a row that the
+monitor tolerates. Their initial values are real literals, a bit literal
+and an integer literal; a real literal takes the type of the object it
+initializes (\std{8.3.1}), so \code|60.0| becomes a \code|LEVEL|.
+
+\subsection*{The frame layout}
+
+\code|FRAME| is a \emph{specified table} (Chapter~7): the declaration
+states where each field lies. \code|W 2| gives each entry two words, and
+\code|POS(|\emph{bit}\code|,|\emph{word}\code|)| gives the bit and the
+word at which a field starts, counting both from zero and bits from the
+left (\std{2.1.2.4}). The table has no dimension list, so it is a single
+record:
+
+\begin{center}
+\begin{tabular}{llccc}
+\toprule
+Field & Type & Word & Starting bit & \code|BITSIZE| \\
+\midrule
+\code|SYNC| & \code|B 4| & 0 & 0 & 4 \\
+\code|SEQ| & \code|U 12| & 0 & 4 & 12 \\
+\code|RAW| & \code|LEVEL| & 1 & 0 & 16 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last column is the logical size of each type (\std{6.3.8}). The
+table is declared with \code|DEF|, so its storage lies in the compool and
+every module that reads the compool uses the same frame. Data declared
+with \code|DEF| is static (\std{2.5.1}). The standard fixes where each
+field starts; how many bits a field occupies beyond its logical size is
+not stated for every type.
+
+\begin{machinenote}
+A specified table is tied to the word size. The layout above is written
+for words of at least 16 bits: a field of one word or less must not cross
+a word boundary (\std{2.1.2.4}), so \code|SEQ|, which starts at bit~4 and
+needs 12 bits, fits in word~0 only if \code|BITSINWORD| is at least 16,
+and \code|RAW|, which needs at least 16 bits, would need more than the
+two words of the entry otherwise. On a machine with smaller words the
+compiler rejects the declaration. If \code|BITSINWORD| is larger than 16,
+the fields keep their starting positions, and the bits that no field
+occupies have implementation-dependent values. The entry size itself must
+not exceed \code|MAXBITS/BITSINWORD|.
+\end{machinenote}
+
+\subsection*{The subroutine headings}
+
+The two \code|REF| declarations at the end give the headings of the
+subroutines that the library module defines: a function \code|SMOOTH|,
+which returns a \code|LEVEL|, and a procedure \code|ADVANCE|, which has two
+in parameters and, after the colon, one out parameter (Chapter~10). A
+subroutine declaration consists of the heading and exactly one
+declaration (\std{3.1}, \std{3.2}); with several parameters, the
+declarations are grouped with \code|BEGIN|\,\ldots\,\code|END|. A
+\code|DEF| cannot announce a subroutine: only \code|REF| can
+(\std{2.5.1}, \std{2.5.2}). The subroutine is defined with \code|DEF| in
+the module that contains its body.
+
+\section{The filter}\label{sec-ex-filter}
+
+The library module defines the two subroutines. It reads the compool with
+the \code|!COMPOOL| directive, which must come directly after
+\code|START| (\std{9.1}):
+
+\program{ch13/modes}
+
+The module declares \code|SMOOTH| and \code|ADVANCE| with \code|DEF|, and
+it also sees the \code|REF| declarations of the same names in the
+compool. That is no conflict: the standard provides for a \code|REF| in a
+compool and the corresponding \code|DEF| in another module (\std{2.5.2}),
+and the compool's names belong to the compool
+scope, which encloses the scope of the module (\std{1.3.2}). Because the
+module reads the compool, the compiler checks that each definition agrees
+with its declaration in the number, types and order of the parameters
+(\std{2.5.2}, \std{3.0}).
+
+\code|SMOOTH| is a first-order low-pass filter, the exponential smoothing
+familiar from signal processing: the new value moves from the old one
+toward the latest sample by the fraction \code|GAIN|,
+\[
+  y_{\mathrm{new}} = y_{\mathrm{old}} + g \cdot (x - y_{\mathrm{old}}).
+\]
+The interesting part is the types (Chapter~5, \std{5.1.3}):
+\begin{itemize}
+\item \code|LATEST - OLD| subtracts two values of type \code|A 7,8|. The
+  scales are equal, as the standard requires for an addition or a
+  subtraction, and the result has type \code|A 7,8|.
+\item \code|GAIN * (LATEST - OLD)| multiplies two fixed-point values. The
+  scales and the fractions add up: \code|A 0,4| times \code|A 7,8| gives
+  \code|A 7,12|, with a nominal precision of 19 bits.
+\item That product cannot be used as it is. Added to \code|OLD|, it
+  would give another \code|A 7,12|, and an \code|A 7,12| is not
+  implicitly converted to the \code|A 7,8| of the function, because the
+  fraction would shrink (\std{7.0}). And if 19 exceeds
+  \code|MAXFIXEDPRECISION|, the product must be converted explicitly in
+  any case (\std{5.1.3}).
+\item \code|LEVEL(|\ldots\code|)| is that explicit conversion. A type name
+  alone serves as the conversion, without \code|(*| and \code|*)|
+  (\std{7.0}). Its operand is computed exactly, and the exact result is
+  converted to \code|A 7,8| (\std{5.1.3}).
+\item \code|OLD + LEVEL(|\ldots\code|)| then adds two values of scale 7,
+  and the result, an \code|A 7,8|, is assigned to the function name,
+  which provides the function's value (\std{3.2}).
+\end{itemize}
+The scale of \code|GAIN| matters: had it been declared \code|A 1,4|, the
+product would have scale 8, and adding it to \code|OLD| would be illegal
+even with enough precision, because the scales of an addition must be
+identical. \code|GAIN| is a named constant local to the function; a
+constant is static even inside a subroutine (\std{2.1.3}).
+
+\begin{pitfall}
+The conversion \code|LEVEL(|\ldots\code|)| has no rounding mode, so when
+the exact product is not a value of the type it is truncated in a way the
+implementation chooses, and with respect to the implemented precision
+\code|IMPLFIXEDPRECISION(7,8)| (\std{2.1.1.3}, \std{7.0}). With other
+gains or other samples, the filtered values would then differ from one
+compiler to another. A program that must give the same results everywhere
+states the mode, as in \code|(* A,R 7,8 *)(|\ldots\code|)|, and still
+depends on the implemented precision. In the run shown below, every
+product is exact, so the question does not arise.
+\end{pitfall}
+
+\section{The state machine}\label{sec-ex-states}
+
+\code|ADVANCE| computes the next state from the current one, the smoothed
+level and the number of bad frames in a row. \code|CURRENT| is an out
+parameter. An out parameter that is an item is passed by value-result
+(\std{3.3}): it receives the value of the argument when the procedure is
+called and gives its own value back when the procedure returns. So
+\code|ADVANCE| can read the current state from \code|CURRENT| and assign
+the new state to it. The in parameters \code|LEVELIN| and \code|BADIN|
+cannot be assigned to (\std{3.3}).
+
+The first statement handles a run of bad frames: more than \code|MAXBAD|
+in a row put the monitor into \code|V(FAULT)|, whatever its state. The
+\code|CASE| statement (Chapter~9, \std{4.4}) then selects one alternative
+by the value of \code|CURRENT|. The enumerators in the alternatives take
+the type of the selector (\std{7.0}). Each alternative ends the
+\code|CASE| statement, since none has \code|FALLTHRU|. There is no
+\code|DEFAULT| alternative, so the value of the selector must be one of
+the listed values (\std{4.4}); the alternatives therefore cover all four
+values of \code|MODE|, and \code|V(FAULT)| gets the empty statement,
+because a fault is final. The transitions are:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+From & Condition & To \\
+\midrule
+any state & more than \code|MAXBAD| bad frames in a row & \code|V(FAULT)| \\
+\code|V(IDLE)| & the current frame is good & \code|V(NORMAL)| \\
+\code|V(NORMAL)| & level at least \code|HIGHLEVEL| & \code|V(ALARM)| \\
+\code|V(ALARM)| & level below \code|LOWLEVEL| & \code|V(NORMAL)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+Using two thresholds instead of one keeps the alarm from switching on
+and off while the level hovers around a single limit.
+
+\section{The main module}\label{sec-ex-main}
+
+The main module reads the compool, holds the recorded frames, and drives
+the other two modules:
+
+\example{ch13/monitor}
+
+\subsection*{The recorded frames}
+
+\code|TESTFRAMES| is an ordinary table (Chapter~7) with eight entries and
+three fields. Each field has its own initializer, a list with one value
+per entry (\std{2.1.6}); \code|3(1B'1010')| is a repetition count and
+stands for three copies of the value. Frame~4 has a wrong
+synchronization pattern. The table and the items are declared in the
+program body, not in a subroutine, so their storage is static, and only
+static data can have initial values (\std{2.1.1}, \std{2.1.2},
+Chapter~4).
+
+\subsection*{The loop}
+
+The loop runs over the entries of \code|TESTFRAMES|. Its bounds come from
+\code|LBOUND| and \code|UBOUND| (Chapter~6), so the loop adapts to the
+table if frames are added. The loop variable \code|FRAMENO| is a declared
+item rather than a single letter. A single letter would take the type of
+its initial value (\std{4.2}), here the type of the dimension,
+\code|S IMPLINTSIZE(MINSIZE(8))| (\std{2.1.2.1}, \std{6.3.9}). That type
+happens to hold 9, the value one past the last index that the final step
+computes, but only because 8 is not of the form $2^n-1$: with 15 entries,
+the standard would not promise that the type holds 16. A single letter
+would also be inaccessible after the loop (\std{4.2}).
+\code|FRAMENO| is a \code|U 15|, so the step from 8 to 9 that
+ends the loop is safe, and after the loop \code|FRAMENO| keeps the last
+value it received, 9 (\std{4.2}). The initial value and the sums are
+integers of other types, which are converted implicitly (\std{4.2},
+\std{7.0}), and the comparison with \code|UBOUND| may compare integers of
+different types (\std{5.2.1}); an index, too, may be of any integer type,
+as long as its value lies within the bounds (\std{6.1}).
+
+For each frame, the module copies the three fields into \code|FRAME| and
+then processes the frame as if it had just arrived. A frame with the
+right pattern resets the count of bad frames in a row, records its
+sequence number and is fed to the filter; a frame with a wrong pattern
+is counted and its level ignored. In both cases \code|ADVANCE| computes
+the next state. The comparison \code|SYNC = SYNCCODE| compares two bit
+strings, which allow only \code|=| and \code|<>| (\std{5.2.1}). The last
+\code|IF| counts the transitions into \code|V(ALARM)|; it combines two
+comparisons with \code|AND|, which has a lower precedence than the
+comparisons (\std{8.2.3}).
+
+\begin{pitfall}
+The assignment \code|RAW = TLEVEL(FRAMENO)| stores a fixed-point value into a
+field of a specified table. Such a field is \emph{packed}, and its
+implemented precision may be smaller than that of an ordinary variable of
+the same type; the assignment then rounds or truncates the value
+(\std{4.1}, \std{7.0}). Here every level is a whole number, which any
+precision of at least the nominal 15 bits represents exactly, so nothing
+is lost. A field with a fraction would deserve a rounding mode in its
+type.
+\end{pitfall}
+
+\section{Running the program by hand}\label{sec-ex-run}
+
+The course of the program can be followed by hand, and every value in it
+is determined by the standard.
+The reason is that no rounding takes place at all. Every recorded level is
+a whole number, \code|SMOOTHED| starts at zero, and each call of
+\code|SMOOTH| halves a difference and adds it, so after $k$ good frames
+\code|SMOOTHED| is a multiple of $2^{-k}$. With seven good frames all
+values are multiples of $2^{-7}$, and all of them, including the
+differences, lie between $-33$ and 100. Every such value belongs to
+\code|A 7,8| exactly, whatever the implemented precision, so each
+conversion and each assignment keeps the exact value (\std{2.1.1.3},
+\std{5.1.3}, \std{7.0}). The run is therefore the same on every machine:
+
+\begin{center}
+\begin{tabular}{rlrrrl}
+\toprule
+Frame & Pattern & \code|RAW| & \code|SMOOTHED| & \code|BADRUN| & \code|STATE| \\
+\midrule
+1 & good & 40 & 20 & 0 & \code|V(NORMAL)| \\
+2 & good & 70 & 45 & 0 & \code|V(NORMAL)| \\
+3 & good & 80 & 62.5 & 0 & \code|V(ALARM)| \\
+4 & bad & 99 & 62.5 & 1 & \code|V(ALARM)| \\
+5 & good & 30 & 46.25 & 0 & \code|V(ALARM)| \\
+6 & good & 20 & 33.125 & 0 & \code|V(NORMAL)| \\
+7 & good & 50 & 41.5625 & 0 & \code|V(NORMAL)| \\
+8 & good & 90 & 65.78125 & 0 & \code|V(ALARM)| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The first good frame moves the monitor out of \code|V(IDLE)|. Frame~3
+lifts the smoothed level above 60, and the monitor raises the alarm.
+The bad frame~4 leaves the level unchanged; one bad frame is well within
+\code|MAXBAD|. Frame~5 brings the level down to 46.25, which is below 60
+but not below 40, so the alarm stays: this is the hysteresis at work.
+Frame~6 clears it, and frame~8 raises it a second time. The values that
+the main module holds at the end are those listed after the program.
+
+\begin{machinenote}
+What the program leaves to the machine is collected here. The layout of
+\code|FRAME| needs words of at least 16 bits (see above). The types it
+uses must lie within the limits of the implementation: \code|A 7,8|
+within \code|MAXFIXEDPRECISION|, \code|U 15| within \code|MAXINTSIZE|,
+the tables within \code|MAXTABLESIZE|. The name of the compiled compool
+in \code|!COMPOOL ('TELEM')| is implementation-dependent (\std{9.1}).
+How the fields of \code|TESTFRAMES| are arranged in storage is up to the
+compiler, since it is an ordinary table. None of this affects the values
+of the run.
+\end{machinenote}
+
+\section{What the example shows}\label{sec-ex-summary}
+
+\begin{center}
+\begin{tabular}{L{0.42\textwidth}L{0.2\textwidth}L{0.26\textwidth}}
+\toprule
+Feature & Where & Chapter \\
+\midrule
+shared types, constants, \code|DEF| data and \code|REF| headings & compool & 2, 3, 11 \\
+record with explicit bit layout & \code|FRAME| & 7 \\
+fixed-point arithmetic and explicit conversion & \code|SMOOTH| & 3, 5, 6 \\
+enumeration and \code|CASE| & \code|ADVANCE| & 3, 9 \\
+in and out parameters & \code|ADVANCE| & 10 \\
+initialized ordinary table & \code|TESTFRAMES| & 4, 7 \\
+loop over the bounds of a table & main module & 6, 9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A C programmer would write the same program with a header file for the
+types and the frame layout, a bit-field \code|struct| whose layout the C
+standard leaves to the compiler, and integer arithmetic with hand-placed
+shifts for the filter. In J73, the frame layout is part of the language,
+the fixed-point formats are types that the compiler checks, and the
+compool lets the compiler verify that the modules agree.

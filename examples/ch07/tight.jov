@@ -1,0 +1,7 @@
+TABLE ALARM(0:63) T B;             "a bit array"
+TABLE CODES(0:15) T 4 U 3;         "4 bits for each entry"
+TABLE PIXEL(0:99) T;               "two items in each entry, packed D"
+  BEGIN
+  ITEM SHADE U 3;
+  ITEM LIT B;
+  END

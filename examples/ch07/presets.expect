@@ -1,0 +1,16 @@
+LO(1)      = 10
+HI(1)      = 90
+LO(3)      = 30
+HI(3)      = 70
+PART(4)    = 104
+ONHAND(1)  = 0
+ONHAND(2)  = 8
+REORDER(2) = TRUE
+SCORE(1)   = 1
+SCORE(3)   = 1
+SCORE(8)   = 5
+SCORE(9)   = 6
+PATTERN(1) = TRUE
+PATTERN(2) = FALSE
+PATTERN(6) = FALSE
+DIAG(2,2)  = 1

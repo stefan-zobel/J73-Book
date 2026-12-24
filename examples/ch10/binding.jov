@@ -1,0 +1,24 @@
+START PROGRAM BINDING;
+BEGIN
+  TABLE READINGS(1:4);
+    ITEM READING S 15 = 120, 40, 300, 75;
+  ITEM CLIPPED S 15;
+  CLIP(100 : READINGS, CLIPPED);
+
+  PROC CLIP(LIMIT : SAMPLES, BYRES NCLIPPED);
+  BEGIN
+    ITEM LIMIT S 15;                 "input scalar: value"
+    TABLE SAMPLES(*);                "table: reference"
+      ITEM SAMPLE S 15;
+    ITEM NCLIPPED S 15;              "BYRES: result"
+    ITEM IX S 15;
+    NCLIPPED = 0;
+    FOR IX : 0 BY 1 WHILE IX <= UBOUND(SAMPLES, 0);
+      IF SAMPLE(IX) > LIMIT;
+        BEGIN
+          SAMPLE(IX) = LIMIT;
+          NCLIPPED = NCLIPPED + 1;
+        END
+  END
+END
+TERM

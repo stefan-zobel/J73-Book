@@ -1,0 +1,8 @@
+FUEL'USED(V(CLIMB)) = 850
+CELL(2,7)           = 1
+TEMP(-10)           = -40
+NFUEL               = 6
+NGRID               = 40
+LOW                 = -10
+HIGH                = 9
+EARLIEST            = V(TAXI)

@@ -1,0 +1,8 @@
+PROC FACT REC (NN) S 15;
+BEGIN
+  ITEM NN S 15;
+  IF NN <= 1;
+    FACT = 1;
+  ELSE
+    FACT = NN * FACT(NN - 1);        "a recursive call"
+END

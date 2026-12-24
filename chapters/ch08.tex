@@ -1,0 +1,321 @@
+\chapter{Pointers and based data}\label{ch-ptr}
+
+Pointers in J73 are machine addresses with a type attached. They serve
+the purposes for which C programmers use pointers to existing objects: to
+choose at run time which of several tables a piece of code works on, to
+link records together, and to reach data at an address that the hardware
+dictates. They do not serve dynamic allocation, because J73 has none.
+This chapter shows how a program obtains a pointer and follows it, how
+tables and blocks are declared so that they are reached through
+pointers, and what the standard leaves to the machine.
+
+\section{Pointer types}\label{sec-ptr-types}
+
+A pointer type is written \code|P|, optionally followed by the name of a
+type (\std{2.1.1.7}). With a type name, the pointer is \term{typed}: it
+holds the address of an object of that type and can be followed to reach
+the object. Without one, it is \term{untyped}: it holds the address of an
+object of any type, but it must be converted to a typed pointer before it
+can be followed or assigned to a typed pointer. The type name can name an
+item type, a table type or a block type (\std{2.2}):
+\begin{lstlisting}
+TYPE COUNTER U 15;
+TYPE PCOUNTER P COUNTER;       "a name for the pointer type itself"
+ITEM PC P COUNTER;             "typed"
+ITEM PC2 PCOUNTER;             "the same type as PC"
+ITEM ANY P;                    "untyped, like void * in C"
+\end{lstlisting}
+Only a name can follow the \code|P|: \code|P U 15| is not a legal type,
+and a typed pointer always refers to a declared type.
+
+For pointers, type equivalence is nominal: two typed pointers have the
+same type only if they refer to the same type declaration (\std{7.0}).
+After \code|TYPE FEET S 15;| and \code|TYPE METERS S 15;|, the types
+\code|FEET| and \code|METERS| are the same, but \code|P FEET| and
+\code|P METERS| are not. The type name in a pointer type may be used
+before its declaration (\std{2.0}), so two types can point to each other
+and a table type can contain a pointer to its own type.
+
+The literal \code|NULL| points to no object. Every pointer, typed or
+untyped, can have this value (\std{8.3.5}), and a pointer whose value is
+\code|NULL| must not be followed (\std{6.1}).
+
+\section{Taking an address: LOC}\label{sec-ptr-loc}
+
+The built-in function \code|LOC| yields ``the machine address of the word
+in which'' its argument is stored (\std{6.3.1}). The argument can be an
+item, a table, a table item, a table entry, a block, a label, or the
+name of a procedure or function. The result is a typed pointer \code|P |\emph{TT}
+in four cases:
+\begin{itemize}
+\item an item or table item declared with the type name \emph{TT};
+\item a table declared with the table type name \emph{TT}, without a
+  dimension list and without an entry description of its own;
+\item an entry of a table, or of a table type, declared with a dimension
+  list followed by the type name \emph{TT};
+\item a dereference (the next section) of a pointer of type
+  \code|P |\emph{TT}.
+\end{itemize}
+In all other cases the result is untyped. So an item declared as
+\code|ITEM RAW U 15;| has a type but no type name, and \code|LOC(RAW)| is
+untyped. \code|LOC| of a block is untyped even if the block was declared
+with a block type name. For a label or a subroutine, \code|LOC| yields an
+untyped pointer to the address the machine uses to reach it.
+
+\code|LOC| is never a constant expression (\std{5.0}), but it is allowed
+in an initial value, provided its argument is not automatic and any index
+in it is a constant expression (\std{2.1.6}):
+\begin{lstlisting}
+ITEM HITS COUNTER = 0;
+ITEM WATCH P COUNTER = LOC(HITS);     "legal: HITS is static"
+\end{lstlisting}
+
+\begin{machinenote}
+\code|LOC| yields the address of a \emph{word} (\std{6.3.1}). Items that
+share a word, such as the packed items of a table (Chapter~7), share
+their \code|LOC|, and the address does not say where in the word an item
+lies.
+\end{machinenote}
+
+\section{Following a pointer: @}\label{sec-ptr-deref}
+
+A \term{dereference} is \code|@| followed by the name of a pointer item,
+or by a pointer expression in parentheses (\std{6.1}). It designates the
+object whose address the pointer holds. If the pointer points to an item,
+the dereference \emph{is} that item and can be used wherever a variable
+can, on either side of an assignment:
+
+\example{ch08/typed}
+
+\code|@PC| corresponds to \code|*pc| in C. The operator binds more
+tightly than any other, together with subscripts and function calls
+(\std{8.2.3}), so \code|@PC + 1| is the value of the object plus one.
+The form without parentheses takes only a name: a pointer that is an
+element of a dimensioned table is followed with \code|@(PTRS(2))|,
+whereas in \code|@PTRS(2)| the subscript applies to the result of the
+dereference (Section~\ref{sec-ptr-based}). A function result is followed
+in the same way, as in \code|@(LOC(HITS))|.
+
+\begin{pitfall}
+The standard requires that a pointer that is followed is not \code|NULL|
+and that its value is ``in the implementation-defined set of valid values
+for pointers of its type'' (\std{6.1}), but it does not require that a
+violation be detected. An uninitialized pointer has an undefined value,
+like every uninitialized variable (\std{2.1}), and following it is no
+safer in J73 than in C.
+\end{pitfall}
+
+The values listed after the program include the final value of
+\code|PC|, but not those of \code|HITS| and \code|MISSES|, which the
+program changes only through \code|@PC|. The rule just quoted is the
+reason: which pointer values are valid is defined by the implementation
+(\std{6.1}), and the standard does not say what the set contains, not
+even that it contains the results of \code|LOC|. If \code|LOC(HITS)| and
+\code|LOC(MISSES)| are valid, \code|@PC| designates \code|HITS| and then
+\code|MISSES| (each occupies a word of its own, \std{2.1.1}), and the program
+ends with \code|HITS| equal to 6 and \code|MISSES| equal to 5. That
+condition is a property of the implementation, not of the program, so
+the book lists no value in this chapter that is reached through a
+pointer.
+
+\section{Based tables and blocks}\label{sec-ptr-based}
+
+A use of pointers that the language supports directly is the
+\term{based} table: a table
+type, several tables of that type, and code that works on whichever of
+them a pointer designates. The items of a table declared with a table
+type name can be reached \emph{only} through a pointer (\std{2.1.2}),
+which also keeps the item names of several such tables apart. The item
+name comes first and the dereference after it (\std{6.1}):
+
+\example{ch08/rooms}
+
+\code|HEIGHT @ PD| reads ``\code|HEIGHT| at \code|PD|'' and corresponds
+to \code|pd->height| in C. A plain \code|HEIGHT| would be an error,
+because a reference to an item of a table type must contain a
+dereference of a pointer to that type (\std{6.1}). \code|@PD| alone is
+the whole table, here an entry of \code|FLOORS|, and can be assigned like
+any table. Only the final value of \code|PD| is listed: the areas, and
+the items of the entry of \code|FLOORS|, are reached through
+\code|PD|, and they are 12, 36, 3 and 13 if the results of
+\code|LOC| are valid pointer values (Section~\ref{sec-ptr-deref}).
+
+If the table type is dimensioned, the subscripts come before the
+dereference. With \code|TYPE SAMPLES TABLE (1:4); ITEM READING S 15;| and
+a pointer \code|PS| of type \code|P SAMPLES|, \code|READING(3) @ PS| is
+the item \code|READING| of entry 3 of the table \code|PS| points to, and
+\code|@PS(3)| is that whole entry (\std{6.1}). A pointer to a table type
+that is not dimensioned and has parallel or tight structure cannot be
+followed (\std{6.1}).
+
+\subsection*{Linked records}
+
+The following program links the entries of a table of records into a
+chain and walks it:
+
+\program{ch08/chain}
+
+The \code|FOR| loop (Chapter~9) starts \code|PP| at the head, replaces it
+after each step with the link of the record it points to, and stops at
+\code|NULL|. The record that follows the one \code|PP| points to is
+\code|@(LINK @ PP)|, and its value is \code|VALUE @ (LINK @ PP)|.
+The book shows no values for this program. All values and links are
+stored and read through pointers, whose validity is up to the
+implementation (Section~\ref{sec-ptr-deref}). Moreover, the loop's end
+depends on the comparison \code|PP <> NULL|, and the standard says of
+pointer comparisons only that they ``will be made on a
+target-machine-dependent basis'' (\std{5.2.1}); it also does not state
+the type of the literal \code|NULL|.
+
+\subsection*{Based blocks}
+
+The components of a block declared with a block type name can likewise
+be reached only through a pointer (\std{2.1.4}). Since \code|LOC| of a
+block is untyped, the pointer is converted first:
+\begin{lstlisting}
+TYPE CHANNEL BLOCK
+  BEGIN
+  ITEM GAIN S 15;
+  ITEM OFFSET S 15;
+  END
+BLOCK RIGHT CHANNEL;
+ITEM PCH P CHANNEL;
+...
+PCH = (* P CHANNEL *)(LOC(RIGHT));
+GAIN @ PCH = 2;
+\end{lstlisting}
+\code|@PCH| designates the whole block (\std{6.1}), for example as the
+argument of a procedure that takes a block.
+
+\section{Pointer conversions}\label{sec-ptr-conv}
+
+A typed pointer is converted implicitly to an untyped one; that is the
+only implicit conversion of pointers (\std{7.0}). Every other conversion
+is written out, with \code|(* P |\emph{TT}\code| *)|, with the name of a
+pointer type, or with \code|P| for the untyped type:
+\begin{lstlisting}
+ANY = LOC(RAW);                  "untyped, since RAW has no type name"
+PC = (* P COUNTER *)(ANY);       "converted before it is followed"
+PC2 = PCOUNTER(ANY);             "the same, with the name of the type"
+ANY = PC;                        "typed to untyped: implicit"
+\end{lstlisting}
+Converting a pointer to another pointer type means only that it ``will
+be considered as a pointer of the specified type'' (\std{7.0}). Nothing
+is checked, as with a \code|reinterpret_cast| in C++, and whether the
+result belongs to the valid values for its new type, which a dereference
+requires (\std{6.1}), is up to the implementation.
+
+Pointers can also be converted from and to bit strings of length
+\code|BITSINPOINTER|, which is the \code|BITSIZE| of every pointer
+(\std{6.3.8}), and from and to integers by way of such a bit string
+(\std{7.0}). This is how a program reaches data at an address the
+hardware dictates:
+\begin{lstlisting}
+TYPE DEVREG B 16;
+ITEM DEVICE P DEVREG;
+DEVICE = (* P DEVREG *)(1024);
+@DEVICE = 4B'8000';
+\end{lstlisting}
+
+\begin{machinenote}
+Everything about such a conversion depends on the implementation: the
+number of bits in a pointer, how the integer is represented in them,
+which address the result designates, and whether it is a valid pointer
+value (\std{6.1}). Placing data at a fixed address with \code|OVERLAY|
+and \code|POS| (Chapter~7) is no more portable: the standard calls the
+meaning of such an address ``implementation-dependent and machine
+dependent'' (\std{2.6}).
+\end{machinenote}
+
+\section{Address arithmetic: NEXT}\label{sec-ptr-next}
+
+The built-in function \code|NEXT| (Chapter~6) also accepts a pointer.
+\code|NEXT(PP, N)| is a pointer of the type of \code|PP| whose
+representation is that of \code|PP|, treated as an integer, plus
+\code|N * LOCSINWORD| (\std{6.3.2}). \code|LOCSINWORD| is the number of
+address units in a word (\std{1.4}), so the step is a \emph{word},
+whatever \code|PP| points to; \code|N| may be negative. This is not the
+pointer arithmetic of C, where \code|p + 1| advances by the size of the
+object. To step from one entry of a table to the next, a program
+advances by the number of words in an entry, \code|NWDSEN| (\std{6.3.10}).
+A note in the standard shows this for a table \code|TT| that is, in its
+words, ``neither tight nor non-parallel'' (\std{6.3.2}):
+\begin{lstlisting}
+NEXT(LOC(TT(NN)), NWDSEN(TT)) = LOC(TT(NN+1))
+\end{lstlisting}
+Read literally, the condition admits only parallel tables, although the
+words of an entry of a parallel table are not consecutive
+(\std{2.1.2.2}); the standard does not resolve this.
+\code|NEXT| cannot be applied to \code|NULL|, and its argument and result
+must be valid pointer values for their type (\std{6.3.2}). Nothing
+requires that a pointer that runs past the end of a table be detected.
+
+\begin{machinenote}
+If \code|LOCSINWORD| is 1, \code|NEXT(PP, 1)| adds 1 to the
+representation of \code|PP|; if it is 4, it adds 4. A program that steps
+with \code|NWDSEN| depends on neither.
+\end{machinenote}
+
+\section{No heap}\label{sec-ptr-noheap}
+
+J73 has no dynamic allocation. No statement (\std{4.0}) and no built-in
+function (\std{6.3}) obtains storage at run time, and \code|NEW| and
+\code|FREE| are reserved words that ``currently have no meaning in J73''
+(\std{8.2.2}). The data of a program are the objects it declares, static
+or automatic (\std{2.1.5}). Apart from copies of other pointers, the
+values a pointer can receive by the means of the language are
+\code|NULL|, the results of \code|LOC|, \code|NEXT| and conversions, and
+bit patterns stored into its storage, as through \code|REP|
+(\std{6.1}) or an overlay (Chapter~7); a machine-specific subroutine (Chapter~10) may provide
+more. A program that needs a variable number of records declares a table
+of the largest number and manages the free entries itself, for example
+by linking them as in Section~\ref{sec-ptr-based}.
+
+\subsection*{Dangling pointers}
+
+Without a heap there is no use after \code|free|, but there is still the
+other kind of dangling pointer. Automatic data ``need only exist while
+the subroutine is executing'' (\std{2.1.5}), and for a recursive
+subroutine the standard says explicitly that it is released on exit
+(\std{3.1}). Nothing prevents a subroutine from handing out the address
+of its automatic data:
+
+\program{ch08/dangle}
+
+\begin{pitfall}
+After \code|GETLOCAL| has returned, \code|PC| holds the address of
+\code|SCRATCH|, which the standard no longer guarantees to exist, and
+\code|@PC = 1| may overwrite other data. The rule that \code|LOC| in an
+initial value must not take the address of automatic data (\std{2.1.6})
+covers only presets; no rule restricts assignments. Data whose address
+outlives a call is declared \code|STATIC|:
+\code|ITEM SCRATCH STATIC COUNTER;|.
+\end{pitfall}
+
+\section{A complete program}\label{sec-ptr-program}
+
+Double buffering shows what based tables are good for: one buffer is filled
+while the other is read, then the two exchange their roles, and with
+pointers the exchange moves two addresses instead of the data. The
+following program sums one buffer with a function that takes a pointer,
+fills the other buffer, exchanges the pointers and sums again:
+
+\example{ch08/buffers}
+
+\code|BUFA| is declared with the type name \code|SAMPLES| and without a
+dimension list of its own, so \code|LOC(BUFA)| has type \code|P SAMPLES|
+(\std{6.3.1}), and since \code|BUFA| is static it can serve as an initial
+value. \code|TOTALOF| reaches the readings only through its parameter
+and does not know which buffer it sums. The loops take their bounds from
+the type with \code|LBOUND| and \code|UBOUND| (\std{6.3.9}). This also
+gives the loop variable \code|I| the type of the dimension (\std{4.2}),
+which holds at least the values up to 7 (\std{2.1.2.1}, \std{2.1.1.1}),
+enough for the value 5 at which a loop ends. The function accumulates in
+\code|ACC|, because within a function its name in an expression is a
+recursive call (\std{3.2}); Chapter~10 returns to this.
+
+The values listed are those of the two pointers, which have exchanged
+their initial values. The sums and the doubled readings in \code|BUFB|
+are reached only through pointers and are therefore not listed
+(Section~\ref{sec-ptr-deref}); if the results of \code|LOC| are valid
+pointer values, \code|FIRSTSUM| is 100 and \code|SECONDSUM| is 200.

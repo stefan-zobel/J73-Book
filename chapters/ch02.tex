@@ -1,0 +1,263 @@
+\chapter{Program structure and lexical elements}\label{ch-structure}
+
+This chapter shows how a J73 program is divided into modules, what a
+main module looks like, and how the text of a program is built from
+names, reserved words, literals, comments and blanks. Most of it will
+look familiar. Two things may not: names can contain primes, and a single
+letter is never a name.
+
+\section{Programs and modules}\label{sec-modules}
+
+A J73 program (\st{complete program}, \std{1.1}) consists of one or more
+\term{modules}. A module is the unit of separate compilation: each module
+is compiled on its own, and the compiled modules are then bound together
+by a linker into one executable program. There are three kinds:
+\begin{itemize}
+\item The \term{main module} (\st{main program module}) contains the
+  program body, the statements executed when the program starts. A
+  program has exactly one.
+\item A \term{library module} (\st{procedure module}) contains
+  declarations and subroutines, but no program body. A program may have
+  any number of them.
+\item A \term{compool} (\st{compool module}) contains only declarations:
+  data, constants, types, macros and the headings of subroutines that
+  other modules share.
+  A program may have any number of them.
+\end{itemize}
+
+Every module begins with \code|START| and ends with \code|TERM|. What
+lies between distinguishes the three kinds. A compool begins with
+\code|COMPOOL| and its name, and a main module contains \code|PROGRAM|
+and the name of the program; a library module has neither. A compiler may
+accept a file with several modules, but it must treat each of them as if
+it had been compiled on its own (\std{1.1}).
+
+\section{The main module}\label{sec-main}
+
+The main module has this form (\std{1.2.3}):
+\begin{lstlisting}[style=syntax]
+START
+  declarations                (optional)
+  PROGRAM name ;
+  program body
+  subroutine definitions      (optional)
+TERM
+\end{lstlisting}
+The program body is a single statement or a block
+\code|BEGIN|\,\ldots\,\code|END|, which may begin with declarations and
+must contain at least one statement that does something. The shortest
+J73 program is therefore:
+
+\program{ch02/smallest}
+
+\code|STOP| ends the execution of the program. Without it, the program
+ends when its body is complete, as the first program of
+Section~\ref{sec-first} did. The declarations before \code|PROGRAM| and
+the subroutines after the body belong to the module as a whole; the
+declarations at the beginning of the block belong to the program body.
+Section~\ref{sec-scope} explains the difference.
+
+\section{Compools and library modules}\label{sec-compools}
+
+A compool collects declarations that several modules share. The
+following compool declares a constant and a variable:
+
+\program{ch02/limits}
+
+The constant \code|MAXALT| can be used by every module that reads the
+compool. The variable \code|ALTITUDE| is declared with \code|DEF|, which
+makes it \emph{external}: there is one \code|ALTITUDE| in the whole
+program, and every module that reads the compool refers to the same
+variable. In C terms, the compool plays the role of a header file that
+contains \code|extern| declarations and constants, and the \code|DEF|
+says where the variable's storage is allocated (here: with the compool).
+
+A module reads a compool with the \code|!COMPOOL| directive, which names
+the compool after \code|START|. The following library module defines a
+procedure that other modules can call, since it is declared with
+\code|DEF| (a calling module also needs a \code|REF| declaration of its
+heading, Chapter~11):
+
+\program{ch02/resetalt}
+
+and a main module can use the compool in the same way:
+
+\example{ch02/check}
+
+The text in the directive, here \code|'LIMITS'|, names the compool.
+What exactly it names---a file, a library entry---depends on the
+implementation (\std{9.1}); this book uses the name of the compool. A
+compool is more than a header file: it is a module of the language, and
+every use of its names is checked against their declarations. Chapter~11
+describes compools, \code|DEF| and \code|REF| in detail.
+
+\section{Characters and case}\label{sec-characters}
+
+The character set of the standard (\std{8.1}) consists of the 26
+upper-case letters, the ten digits, and the marks
+\begin{center}
+\texttt{+ - * / > < = @ . : , ; ( ) ' " \% ! \$} and the blank.
+\end{center}
+Other characters, including lower-case letters, may appear only in
+character literals and comments. A compiler may accept lower-case letters
+elsewhere, but only if it treats them exactly like the corresponding
+upper-case letters: \code|ALTITUDE|, \code|Altitude| and \code|altitude|
+are then the same name. Inside character literals and comments, case is
+always significant.
+
+Some character sets of the time lacked some of the marks, and the
+standard names alternates that an implementation must use when a
+standard character is not available on its machine (\std{8.1}). An
+implementation that has square brackets may also accept \texttt{[} and
+\texttt{]} instead of \code|(*| and \code|*)|, but it must still accept
+\code|(*| and \code|*)|.
+
+\section{Names}\label{sec-names}
+
+The names that a program gives to its variables, types, subroutines and
+labels (\st{names}, \std{8.2.1}) begin with a letter or a dollar sign and
+continue with letters, digits, dollar signs and primes (\code|'|). A name
+has \emph{at least two} characters:
+
+\program{ch02/names}
+
+A single letter is not a name. It has uses of its own: as a loop
+variable that declares itself (Section~\ref{sec-first}), as the letters
+that name the kinds of types (\code|S|, \code|U|, \code|F| and the
+others, Chapter~\ref{ch-scalars}), and as a parameter of a macro.
+
+The prime does the job of the underscore in today's languages: it
+separates the words of a long name, as in \code|TIME'TO'GO|. A dollar
+sign lets a name contain a character that the system needs but the
+language lacks; the compiler translates it into a system-dependent
+character, for example a period in the names of a linker that uses
+periods for system names (\std{8.2.1}). Names cannot have the same
+spelling as a reserved word.
+
+Only the first 31 characters of a name count. Two names that agree in
+their first 31 characters are the same name, and for external names a
+compiler may count even fewer.
+
+\begin{pitfall}
+A name that differs from another only after its 31st character is the
+same name as the other, and the compiler may not say so. Long, systematic
+names such as \code|NAVIGATION'FILTER'STATE'VECTOR'X| and
+\code|NAVIGATION'FILTER'STATE'VECTOR'Y| collide.
+\end{pitfall}
+
+\section{Reserved words}\label{sec-reserved}
+
+The reserved words (\std{8.2.2}) have fixed meanings and cannot be used
+as names:
+\begin{center}
+\small\ttfamily
+\begin{tabular}{llllll}
+ABORT & CONDITION* & FREE* & NENT & REF & THEN \\
+ABS & CONSTANT & GOTO & NEW* & REGISTER* & TO* \\
+AND & DEF & HANDLER* & NEXT & RENT & TRUE \\
+BEGIN & DEFAULT & IF & NOT & REP & TYPE \\
+BIT & DEFINE & IN* & NULL & RETURN & UBOUND \\
+BITSIZE & ELSE & INLINE & NWDSEN & SGN & UPDATE* \\
+BLOCK & ENCAPSULATION* & INSTANCE & OR & SHIFTL & WHILE \\
+BY & END & INTERRUPT* & OVERLAY & SHIFTR & WITH* \\
+BYREF & EQV & ITEM & PARALLEL & SIGNAL* & WORDSIZE \\
+BYRES & EXIT & LABEL & POS & START & WRITEONLY* \\
+BYTE & EXPORTS* & LAST & PROC & STATIC & XOR \\
+BYTESIZE & FALLTHRU & LBOUND & PROGRAM & STATUS & ZONE* \\
+BYVAL & FALSE & LIKE & PROTECTED* & STOP &  \\
+CASE & FIRST & LOC & READONLY* & TABLE &  \\
+COMPOOL & FOR & MOD & REC & TERM &  \\
+\end{tabular}
+\end{center}
+The words marked with an asterisk have no meaning in J73. They are
+reserved ``to maintain upward compatibility with future extensions to
+the language'' (\std{8.2.2}), and they cannot be used as names.
+
+\begin{pitfall}
+Several reserved words are common names in other languages:
+\code|POS|, \code|START|, \code|NEXT|, \code|FIRST|, \code|LAST|,
+\code|BLOCK|, \code|TYPE|, \code|STATUS|, \code|LABEL|, \code|DEFAULT|,
+\code|BY|, \code|REP|, \code|BIT| and \code|BYTE|. \code|FREE|, \code|TO| and
+\code|IN| are reserved as well, although they have no meaning in J73. A
+variable called \code|START| or \code|LAST| is therefore a syntax error.
+\end{pitfall}
+
+Words that name types in other languages, such as \code|INTEGER| or
+\code|BOOLEAN|, are ordinary names in J73. On the other hand, some words
+that look like the names of library functions are reserved:
+\code|ABS|, \code|BITSIZE| and \code|SHIFTL| are built-in functions
+with reserved names. The letters
+that introduce types, such as \code|S| in \code|S 15|, are not reserved
+words; since a name has at least two characters, they cannot collide with
+names anyway.
+
+\section{Comments}\label{sec-comments}
+
+A comment (\std{8.4}) is text between two double quotes or between two
+percent signs. It can span several lines, and it can appear before any
+symbol of the program:
+
+\program{ch02/comments}
+
+A comment delimited by double quotes cannot contain a double quote, and
+one delimited by percent signs cannot contain a percent sign; comments do
+not nest. The two forms make it possible to comment out a piece of code
+that contains comments of the other form.
+
+\section{Blanks and lines}\label{sec-blanks}
+
+J73 is written in free format. Blanks may appear between any two symbols,
+and they must appear where two symbols would otherwise run together:
+\code|ITEM X2| is a declaration, \code|ITEMX2| a name. Within a symbol,
+blanks are not allowed, except in character literals, comments and
+macro text (\std{8.5}).
+
+The end of a line ends every symbol except comments, character and bit
+literals, and macro text. A name, a number or a reserved word therefore
+cannot be continued on the next line; a statement can be spread over as
+many lines as needed.
+
+\section{Declarations, statements and semicolons}\label{sec-semicolons}
+
+Declarations and statements end with a semicolon, as in C: the semicolon
+terminates, it does not separate as in Pascal. A sequence of statements
+can be grouped into one statement with \code|BEGIN|\,\ldots\,\code|END|,
+which needs no semicolon of its own. A semicolon on its own is the empty
+statement.
+
+A name must be declared before it is used, with four exceptions
+(\std{2.0}): labels, the names of subroutines, type names that a pointer
+type refers to, and the names of formal parameters may be used before
+their declarations. So a procedure can call a procedure that is defined
+further down in the module, and two types can point to each other.
+
+\section{Scope}\label{sec-scope}
+
+The scope rules of J73 (\std{1.3.2}) are those of a block-structured
+language. Each module, the program body and each subroutine form a
+\term{scope}. A name declared in a scope can be used in it and in the
+scopes nested in it, unless a nested scope declares the same name again,
+which then hides the outer one. Two declarations of the same name in the
+same scope are an error.
+
+Around the scopes of a module lie two more. The names that the module
+reads from compools, the names of the compools and the name of the module
+itself form the \emph{compool scope}. Around it lies the \emph{system
+scope}, with the names that the compiler predefines: the implementation
+parameters and the machine-specific subroutines.
+
+\begin{pitfall}
+The names of the system scope are not reserved words. A program may
+declare its own \code|BITSINWORD|, and from then on the name means the
+program's declaration, not the implementation parameter (\std{1.3.2}).
+\end{pitfall}
+
+Names declared with \code|DEF| or \code|REF| are \emph{external}. They
+can be used in every module of the program that declares them or reads
+them from a compool, and no two external names may have the same
+spelling. All other names are internal to the module that declares them.
+
+A program can also contain \term{directives}, which begin with an
+exclamation mark, such as \code|!COMPOOL|. They are instructions to the
+compiler rather than part of the program's logic, similar to pragmas
+in C and Ada. Chapter~12 describes them.

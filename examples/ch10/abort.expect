@@ -1,0 +1,5 @@
+LOGVAL(1) = 10
+LOGVAL(2) = 20
+LOGVAL(3) = 0
+DONE      = 0
+FAILED    = TRUE

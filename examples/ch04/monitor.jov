@@ -1,0 +1,34 @@
+START
+"Declarations of the module: static, known in the whole module"
+CONSTANT ITEM MAXREADING S 15 = 1000;
+CONSTANT ITEM ALARMLEVEL S 15 = MAXREADING - 100;
+TYPE READING S MINSIZE(MAXREADING);       "S 10"
+ITEM PEAK READING = 0;
+ITEM LOWEST READING = MAXREADING;
+ITEM ALARMS U 15 = 0;
+
+PROGRAM MONITOR;
+BEGIN
+  ITEM SPREAD S 15;                       "static, no initial value"
+  RECORD(250);
+  RECORD(930);
+  RECORD(-40);
+  RECORD(960);
+  SPREAD = PEAK - LOWEST;
+END
+
+PROC RECORD(VALUE);
+BEGIN
+  ITEM VALUE READING;                     "the parameter"
+  ITEM CALLS STATIC U 15 = 0;             "kept from call to call"
+  ITEM EXCESS S 15;                       "automatic: undefined on entry"
+  CALLS = CALLS + 1;
+  IF VALUE > PEAK;
+    PEAK = VALUE;
+  IF VALUE < LOWEST;
+    LOWEST = VALUE;
+  EXCESS = VALUE - ALARMLEVEL;
+  IF EXCESS > 0;
+    ALARMS = ALARMS + 1;
+END
+TERM

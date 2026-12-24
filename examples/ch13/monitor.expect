@@ -1,0 +1,6 @@
+STATE     = V(ALARM)
+ALARMS    = 2
+BADFRAMES = 1
+BADRUN    = 0
+LASTSEQ   = 8
+FRAMENO   = 9

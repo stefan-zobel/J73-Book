@@ -1,0 +1,12 @@
+TYPE POINT TABLE;                  "a record type"
+  BEGIN
+  ITEM PX S 15;
+  ITEM PY S 15;
+  END
+TYPE POINT3 TABLE LIKE POINT;      "POINT, extended by one item"
+  ITEM PZ S 15;
+TYPE ROUTE TABLE (1:10) POINT;     "a dimensioned table type"
+TABLE HOME POINT;
+TABLE TARGET POINT;
+TABLE PATH(1:10) POINT;
+TABLE LEG ROUTE;
